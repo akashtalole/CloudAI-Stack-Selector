@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Effort, timeline & cost estimator · CloudAI Stack Selector</title>
+<meta name="description" content="Estimate PoC, MVP and enterprise production effort, timeline, build cost, monthly run cost and ROI for an AI use case across Azure, AWS, Google Cloud and Microsoft low-code stacks.">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header id="top"></header>
+<div class="wrap">
+  <div class="est">
+    <aside class="inputs" aria-label="Assumptions">
+      <label for="sel-uc">Use case</label>
+      <select id="sel-uc" style="width:100%;max-width:none"></select>
+      <label>Stack</label>
+      <select id="sel-stack" style="width:100%;max-width:none"></select>
+      <h3 style="margin-top:16px">Volumes (production)</h3>
+      <label for="in-u">Internal users <span class="val" id="v-u"></span></label><input type="range" id="in-u" min="0" max="20000" step="10">
+      <label for="in-x">Interactions / transactions per month <span class="val" id="v-x"></span></label><input type="range" id="in-x" min="0" max="2000000" step="500">
+      <label for="in-pg">Document pages per month <span class="val" id="v-pg"></span></label><input type="range" id="in-pg" min="0" max="1000000" step="1000">
+      <label for="in-vm">Voice minutes per month <span class="val" id="v-vm"></span></label><input type="range" id="in-vm" min="0" max="2000000" step="1000">
+      <h3 style="margin-top:16px">Commercials</h3>
+      <label for="in-rate">Blended delivery rate ($ / person-day) <span class="val" id="v-rate"></span></label><input type="range" id="in-rate" min="300" max="2000" step="25">
+      <label for="in-hourly">Loaded cost of a user hour ($) <span class="val" id="v-hourly"></span></label><input type="range" id="in-hourly" min="15" max="250" step="5">
+      <label for="in-adopt">Adoption / automation rate <span class="val" id="v-adopt"></span></label><input type="range" id="in-adopt" min="0.1" max="1" step="0.05">
+      <label>Model tier</label>
+      <div class="seg" id="seg-tier"><button data-v="eco">Economy</button><button data-v="std">Standard</button><button data-v="prem">Premium</button></div>
+      <label>Seat licences</label>
+      <select id="sel-seats" style="width:100%;max-width:none">
+        <option value="required">Only seats the stack requires</option>
+        <option value="owned">Users already licensed (exclude seats)</option>
+        <option value="m365">Also buy M365 Copilot seats (Microsoft stacks)</option>
+      </select>
+      <p style="margin-top:14px"><button class="btn" id="btn-reset">Reset to use-case defaults</button></p>
+    </aside>
+    <section>
+      <div class="panel">
+        <h1 id="title"></h1>
+        <p class="muted" id="sub" style="margin:0"></p>
+        <div class="kpi" id="kpis" style="margin-top:12px"></div>
+      </div>
+      <div class="panel"><h2 style="margin-top:0">Delivery plan</h2><div id="gantt"></div><div id="phases"></div></div>
+      <div class="panel"><h2 style="margin-top:0">Monthly run cost (production)</h2><div id="run"></div></div>
+      <div class="panel"><h2 style="margin-top:0">Compare all six stacks</h2><div id="cmp"></div></div>
+      <div class="panel"><h2 style="margin-top:0">Bill of materials</h2><div id="bom"></div></div>
+      <div class="panel noprint">
+        <button class="btn primary" id="btn-md">Copy brief (Markdown)</button>
+        <button class="btn" id="btn-csv">Download CSV</button>
+        <button class="btn" id="btn-print">Print / PDF</button>
+        <a class="btn" id="btn-board" href="#">Open on board</a>
+        <button class="btn" id="btn-link">Copy link</button>
+      </div>
+      <details class="panel"><summary><b>How the estimate works</b></summary>
+        <p>Each use case lists the capabilities it needs (RAG, IDP, voice, agent runtime, MCP tools, workflow, channels…). Each stack maps every capability to products.</p>
+        <ul>
+          <li><b>Effort</b> = Σ capability effort for the phase (pro-code person-days; low-code stacks apply a per-capability factor; weak-fit capabilities add 25% per fit point) + a phase baseline
+            (PoC 3, MVP 12, production 35 days covering security review, evaluation, CI/CD/ALM, observability, DR, change management), multiplied by integration count, data readiness, regulation and autonomy level. PoC is scoped to ≈55% (sample data, one channel).</li>
+          <li><b>Timeline</b> = person-days ÷ (team × 5 days × 80% focus), with minimums of 1, 3 and 4 weeks.</li>
+          <li><b>Run cost</b> uses indicative list prices: model tokens by tier (or Copilot Credits / seats on low-code), search, IDP per page, speech per minute, contact-centre usage, data platform tier, hosting, gateway, guardrails, observability (+7% pro / +3% low-code) and dev/test (+20% of non-licence spend). Range shown is −40% / +80%.</li>
+          <li><b>Benefit</b> = interactions × minutes saved × loaded hourly cost × adoption. Payback = (MVP + production build) ÷ (benefit − run cost).</li>
+        </ul>
+        <p class="muted">Planning heuristics for early sizing and stack comparison, not a quote. Validate with vendor calculators (<a href="https://azure.microsoft.com/pricing/calculator/" target="_blank" rel="noopener">Azure</a>, <a href="https://calculator.aws/" target="_blank" rel="noopener">AWS</a>, <a href="https://cloud.google.com/products/calculator" target="_blank" rel="noopener">Google Cloud</a>, <a href="https://www.microsoft.com/microsoft-copilot/microsoft-copilot-studio#Pricing" target="_blank" rel="noopener">Copilot Studio</a>) and a scoped estimate.</p>
+      </details>
+    </section>
+  </div>
+</div>
+<script src="js/data/products.js"></script>
+<script src="js/data/stacks.js"></script>
+<script src="js/data/domains.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/common.js"></script>
+<script src="js/estimate.js"></script>
+</body>
+</html>
