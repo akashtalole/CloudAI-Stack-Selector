@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Product catalog · CloudAI Stack Selector</title>
+<meta name="description" content="Filterable catalog of AI and non-AI services across Azure, AWS, Google Cloud, Microsoft 365, Power Platform, Dynamics 365, agentic IDEs, IDP, MCP and AI gateways.">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header id="top"></header>
+<div class="wrap">
+  <h1>Product &amp; service catalog</h1>
+  <p class="lead">Every service the boards can place, with AI type (GenAI, classical, hybrid, non-AI), build style (no-, low-, pro-code), MCP support and indicative pricing. Click a card for its role in each stack and the use cases that need it.</p>
+  <div class="filters">
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+      <input id="q" type="search" placeholder="Search products, descriptions, pricing…" style="width:min(420px,100%)" aria-label="Search products">
+      <label class="ctl">Category <select id="cat"><option value="">All categories</option></select></label>
+      <label class="ctl"><input type="checkbox" id="mcp"> MCP-capable only</label>
+      <span class="muted" id="count"></span>
+    </div>
+    <div class="chips" id="presets" aria-label="Presets"></div>
+    <div class="chips" id="pf" aria-label="Platform"></div>
+    <div class="chips" id="ai" aria-label="AI type"></div>
+    <div class="chips" id="code" aria-label="Build style"></div>
+  </div>
+  <div class="cards" id="grid"></div>
+  <p class="foot">Prices are indicative list prices (USD, late-2026 snapshot) and change frequently; "verify" marks items whose pricing was not public or recently changed.</p>
+</div>
+<script src="js/data/products.js"></script>
+<script src="js/data/stacks.js"></script>
+<script src="js/data/domains.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/common.js"></script>
+<script>
+(function () {
+  var CAS = window.CAS, ui = CAS.ui, esc = ui.esc, $ = ui.$;
+  ui.header("catalog.html");
+  var P = Object.keys(CAS.products).map(function (k) { return CAS.products[k]; });
+  var q = ui.params();
+  var st = { q: q.get("q") || "", cat: q.get("cat") || "", mcp: q.get("mcp") === "1", pf: (q.get("pf") || "").split(",").filter(Boolean),
+             ai: (q.get("ai") || "").split(",").filter(Boolean), code: (q.get("code") || "").split(",").filter(Boolean), cats: (q.get("cats") || "").split("|").filter(Boolean) };
+  var PRESETS = [
+    ["Agentic IDEs & coding agents", { cats: ["Agentic IDE / coding agent"] }],
+    ["IDP – classical vs GenAI", { cats: ["IDP – classical", "IDP – GenAI"] }],
+    ["Agent platforms & SDKs", { cats: ["Agent platform", "Agent SDK / framework", "Low-code agent builder"] }],
+    ["MCP, gateways & control planes", { cats: ["MCP servers & gateways", "AI gateway", "Agent control plane & identity", "Protocols & standards"] }],
+    ["Microsoft business apps", { pf: ["M365", "PP", "D365"] }],
+    ["Safety, observability & governance", { cats: ["Safety & guardrails", "Observability & evals", "Data governance & security", "Security AI"] }],
+    ["Non-AI building blocks", { ai: ["N"] }]
+  ];
+  var cats = []; P.forEach(function (p) { if (cats.indexOf(p.cat) < 0) cats.push(p.cat); }); cats.sort();
+  $("#cat").innerHTML += cats.map(function (c) { return '<option value="' + esc(c) + '">' + esc(c) + "</option>"; }).join("");
+  $("#presets").innerHTML = '<span class="ctl">Presets:</span>' + PRESETS.map(function (p, i) { return '<button class="chip" data-i="' + i + '">' + esc(p[0]) + "</button>"; }).join("") + '<button class="chip" data-i="-1">Clear</button>';
+  function chipRow(id, label, map, key) {
+    var el = $("#" + id);
+    el.innerHTML = '<span class="ctl">' + label + ":</span>" + Object.keys(map).map(function (k) {
+      return '<button class="chip" data-k="' + k + '">' + esc(typeof map[k] === "string" ? map[k] : map[k].name) + "</button>"; }).join("");
+    el.onclick = function (e) { var b = e.target.closest(".chip"); if (!b) return; var k = b.dataset.k, i = st[key].indexOf(k);
+      if (i < 0) st[key].push(k); else st[key].splice(i, 1); draw(); };
+  }
+  chipRow("pf", "Platform", CAS.platforms, "pf"); chipRow("ai", "AI type", CAS.aiTypes, "ai"); chipRow("code", "Build style", CAS.codeLevels, "code");
+  $("#presets").onclick = function (e) { var b = e.target.closest(".chip"); if (!b) return; var i = +b.dataset.i;
+    st.pf = []; st.ai = []; st.code = []; st.cats = []; st.cat = ""; st.q = ""; $("#q").value = "";
+    if (i >= 0) Object.keys(PRESETS[i][1]).forEach(function (k) { st[k] = PRESETS[i][1][k].slice(); });
+    draw(); };
+  $("#q").value = st.q; $("#q").oninput = function () { st.q = this.value; draw(); };
+  $("#cat").onchange = function () { st.cat = this.value; st.cats = []; draw(); };
+  $("#mcp").checked = st.mcp; $("#mcp").onchange = function () { st.mcp = this.checked; draw(); };
+  function draw() {
+    ["pf", "ai", "code"].forEach(function (k) { document.querySelectorAll("#" + k + " .chip").forEach(function (b) { b.classList.toggle("on", st[k].indexOf(b.dataset.k) >= 0); }); });
+    $("#cat").value = st.cat;
+    var s = st.q.toLowerCase();
+    var list = P.filter(function (p) {
+      return (!st.pf.length || st.pf.indexOf(p.pf) >= 0) && (!st.ai.length || st.ai.indexOf(p.ai) >= 0) &&
+        (!st.code.length || st.code.some(function (c) { return p.code.indexOf(c) >= 0; })) && (!st.mcp || p.mcp > 0) &&
+        (!st.cat || p.cat === st.cat) && (!st.cats.length || st.cats.indexOf(p.cat) >= 0) &&
+        (!s || (p.name + " " + p.desc + " " + p.cat + " " + p.price + " " + CAS.platforms[p.pf].name).toLowerCase().indexOf(s) >= 0);
+    });
+    list.sort(function (a, b) { return a.cat.localeCompare(b.cat) || a.pf.localeCompare(b.pf) || a.name.localeCompare(b.name); });
+    $("#count").textContent = list.length + " of " + P.length;
+    $("#grid").innerHTML = list.map(function (p) {
+      return '<div class="card pcard" tabindex="0" role="button" data-id="' + p.id + '" style="--vc:' + CAS.platforms[p.pf].color + '"><b>' + esc(p.name) + "</b><small>" + esc(p.cat) + "</small><div>" +
+        ui.vendorPill(p) + ui.aiPill(p) + ui.codePills(p) + (p.mcp ? '<span class="pill">MCP</span>' : "") + (p.status !== "GA" ? '<span class="pill">' + esc(p.status) + "</span>" : "") +
+        "</div><p>" + esc(p.desc) + '</p><small>💲 ' + esc(p.price) + "</small></div>";
+    }).join("") || '<p class="muted">No products match.</p>';
+    ui.setParams({ q: st.q, cat: st.cat, mcp: st.mcp ? "1" : "", pf: st.pf.join(","), ai: st.ai.join(","), code: st.code.join(","), cats: st.cats.join("|") });
+  }
+  $("#grid").addEventListener("click", function (e) { var c = e.target.closest(".pcard"); if (c) ui.productDialog(c.dataset.id); });
+  $("#grid").addEventListener("keydown", function (e) { var c = e.target.closest(".pcard"); if (c && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); ui.productDialog(c.dataset.id); } });
+  draw();
+})();
+</script>
+</body>
+</html>

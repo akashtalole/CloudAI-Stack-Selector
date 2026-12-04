@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CloudAI Stack Selector · multi-cloud AI use-case explorer</title>
+<meta name="description" content="Visual explorer for AI forward-deployed engineers: industry and function use cases mapped to Azure, AWS, Google Cloud, Microsoft 365, Power Platform and Dynamics 365 stacks, with effort, timeline and cost estimates.">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header id="top"></header>
+<div class="wrap">
+  <h1>Pick a domain, trace a use case, size the build</h1>
+  <p class="lead">An all-in-one explorer for AI forward-deployed engineers. Every use case is mapped to six implementation stacks
+    (Azure, AWS and Google Cloud, each pro-code and low-code, including Microsoft 365, Power Platform, Dynamics 365, Business Central and Agent 365),
+    with the AI and non-AI services, IDP (classical and GenAI), MCP and AI-gateway layer, agentic IDEs, and an indicative estimate of
+    PoC → MVP → production effort, timeline and monthly run cost.</p>
+  <div class="kpi" id="stats" style="margin:14px 0 6px"></div>
+  <div class="filters">
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+      <input id="q" type="search" placeholder="Search domains and use cases (e.g. claims, BOM, invoice, voice)…" style="width:min(460px,100%)" aria-label="Search">
+      <span class="ctl">Open boards on</span>
+      <div class="seg" id="seg-stack" role="group" aria-label="Default stack"></div>
+    </div>
+    <div class="chips" id="pat" aria-label="Filter by pattern"></div>
+  </div>
+  <h2>Industries</h2><div class="cards" id="Industry"></div>
+  <h2>Business functions</h2><div class="cards" id="Function"></div>
+  <h2 id="uc-h" hidden>Matching use cases</h2><div id="uc-list"></div>
+  <p class="foot">Independent planning aid, not affiliated with Microsoft, Amazon or Google. Product names, availability and prices change often
+    (late-2026 snapshot); confirm with vendor documentation and pricing calculators before committing to a customer.</p>
+</div>
+<script src="js/data/products.js"></script>
+<script src="js/data/stacks.js"></script>
+<script src="js/data/domains.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/common.js"></script>
+<script>
+(function () {
+  var CAS = window.CAS, E = CAS.engine, ui = CAS.ui, esc = ui.esc;
+  ui.header("index.html");
+  var stack = localStorage.getItem("cas-stack") || "azure", pat = "";
+  var G = ["int", "dat", "ai", "ag", "ch"], C = { int: "#0f9d8a", dat: "#0284c7", ai: "#2563eb", ag: "#7c3aed", ch: "#ea7a0c" };
+  var nUc = CAS.domains.reduce(function (a, d) { return a + d.ucs.length; }, 0);
+  document.getElementById("stats").innerHTML = [[CAS.domains.length, "domains"], [nUc, "use cases"], [Object.keys(CAS.products).length, "products & services"], [6, "implementation stacks"]]
+    .map(function (s) { return "<div><b>" + s[0] + "</b><span>" + s[1] + "</span></div>"; }).join("");
+  var segEl = document.getElementById("seg-stack");
+  segEl.innerHTML = CAS.stackOrder.map(function (s) { return '<button data-v="' + s + '">' + esc(CAS.stacks[s].short) + "</button>"; }).join("");
+  ui.seg(segEl, stack, function (v) { stack = v; localStorage.setItem("cas-stack", v); draw(); });
+  var patEl = document.getElementById("pat");
+  patEl.innerHTML = '<button class="chip on" data-p="">All patterns</button>' + CAS.patterns.map(function (p) { return '<button class="chip" data-p="' + esc(p[0]) + '">' + esc(p[0]) + "</button>"; }).join("");
+  patEl.onclick = function (e) { var b = e.target.closest(".chip"); if (!b) return; pat = b.dataset.p;
+    patEl.querySelectorAll(".chip").forEach(function (x) { x.classList.toggle("on", x === b); }); draw(); };
+  function link(d, u) { var s = CAS.stacks[stack]; return "board.html?domain=" + d.slug + (u ? "&uc=" + u.id : "") + "&cloud=" + s.cloud + (s.mode === "low" ? "&mode=low" : ""); }
+  function match(u, q) {
+    if (pat && E.patterns(u).indexOf(pat) < 0) return false;
+    return !q || (u.title + " " + u.problem + " " + u.sources.join(" ") + " " + u.users.join(" ")).toLowerCase().indexOf(q) >= 0;
+  }
+  function draw() {
+    var q = document.getElementById("q").value.trim().toLowerCase(), hits = [];
+    ["Industry", "Function"].forEach(function (k) {
+      document.getElementById(k).innerHTML = CAS.domains.filter(function (d) { return d.kind === k; }).map(function (d) {
+        var ucs = d.ucs.filter(function (u) { return match(u, q); });
+        var nameHit = !pat && q && d.name.toLowerCase().indexOf(q) >= 0;
+        if (!ucs.length && !nameHit) return "";
+        ucs.forEach(function (u) { hits.push([d, u]); });
+        var counts = G.map(function (g) { var s = {}; d.ucs.forEach(function (u) { var b = E.bom(u, stack); (b.lanes[g] ? b.lanes[g].list : []).forEach(function (t) { s[t.p.id] = 1; }); }); return Object.keys(s).length; });
+        var mx = Math.max.apply(null, counts);
+        var poc = d.ucs.map(function (u) { return E.estimate(u, stack).phases[0].weeks; });
+        return '<a class="card" href="' + link(d) + '"><b>' + esc(d.name) + "</b><small>" + d.ucs.length + " use cases · PoC " + (Math.min.apply(null, poc) === Math.max.apply(null, poc) ? poc[0] : Math.min.apply(null, poc) + "–" + Math.max.apply(null, poc)) + " wks on " + esc(CAS.stacks[stack].short) + "</small>" +
+          '<small style="margin-top:6px">' + esc(d.ucs.slice(0, 3).map(function (u) { return u.title; }).join(" · ")) + "…</small>" +
+          '<div class="mini" aria-hidden="true">' + counts.map(function (c, i) { return '<i style="--c:' + C[G[i]] + ";height:" + (25 + 75 * c / mx) + '%"></i>'; }).join("") + "</div></a>";
+      }).join("") || '<p class="muted">No match.</p>';
+    });
+    var show = q || pat;
+    document.getElementById("uc-h").hidden = !show;
+    document.getElementById("uc-list").innerHTML = show ? "<table><thead><tr><th>Use case</th><th>Domain</th><th>Patterns</th><th class=\"num\">PoC</th><th class=\"num\">To prod</th><th class=\"num\">Run / mo</th></tr></thead><tbody>" +
+      hits.map(function (h) { var e = E.estimate(h[1], stack); return '<tr><td><a href="' + link(h[0], h[1]) + '">' + esc(h[1].title) + "</a></td><td>" + esc(h[0].name) + '</td><td style="font-size:12px">' + esc(E.patterns(h[1]).join(", ")) +
+        '</td><td class="num">' + e.phases[0].weeks + 'w</td><td class="num">' + e.totalWeeks + 'w</td><td class="num">' + E.money(e.run.total) + "</td></tr>"; }).join("") + "</tbody></table>" : "";
+  }
+  document.getElementById("q").addEventListener("input", draw);
+  draw();
+})();
+</script>
+</body>
+</html>

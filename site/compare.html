@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Compare stacks & vendors · CloudAI Stack Selector</title>
+<meta name="description" content="Side-by-side matrices: capability by implementation stack, and product category by vendor, across Azure, Microsoft 365, Power Platform, Dynamics 365, AWS, Google Cloud and independent tools.">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header id="top"></header>
+<div class="wrap">
+  <h1>Compare</h1>
+  <p class="lead">Two views of the same catalog: what each of the six stacks uses for every capability (with fit), and which products each vendor offers per category — for example classical vs GenAI document processing, agent runtimes, AI and MCP gateways, or agentic IDEs.</p>
+  <div class="seg" id="tab" role="tablist" style="margin:8px 0 14px"><button data-v="stack">Capability × stack</button><button data-v="vendor">Category × vendor</button></div>
+  <div class="chips" id="groups" style="margin-bottom:10px"></div>
+  <div style="overflow:auto" id="out"></div>
+  <p class="foot">Fit: ● native (3) · ◐ workable (2) · ○ stretch (1). Low-code stacks fall back to pro-code services where noted. Click any product for details.</p>
+</div>
+<script src="js/data/products.js"></script>
+<script src="js/data/stacks.js"></script>
+<script src="js/data/domains.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/common.js"></script>
+<script>
+(function () {
+  var CAS = window.CAS, ui = CAS.ui, esc = ui.esc, $ = ui.$;
+  ui.header("compare.html");
+  var q = ui.params(), tab = q.get("tab") || "stack", group = q.get("g") || "";
+  var VENDORS = [["Microsoft", ["AZ", "M365", "PP", "D365"]], ["AWS", ["AWS"]], ["Google Cloud", ["GCP"]], ["Developer tools", ["DEV"]], ["Independent & open", ["IND"]]];
+  var GROUPS = {
+    stack: [["All", null], ["Integrate & data", ["int", "dat"]], ["AI services & IDP", ["ai"]], ["Agents", ["ag"]], ["Channels", ["ch"]], ["Trust layer", ["gov"]], ["Build toolchain", ["dev"]]],
+    vendor: [["All", null], ["IDP", ["IDP – classical", "IDP – GenAI"]], ["Agents", ["Agent platform", "Agent SDK / framework", "Low-code agent builder", "Prebuilt business agents", "Business copilot / assistant"]],
+      ["Gateways, MCP & control", ["AI gateway", "MCP servers & gateways", "Agent control plane & identity", "Protocols & standards"]], ["Agentic IDEs", ["Agentic IDE / coding agent", "App builder (low-code)"]],
+      ["AI services", ["Foundation models", "Language & NLP", "Speech & voice", "Vision & video", "Predictive ML / MLOps", "Knowledge & vector search", "Conversational analytics"]],
+      ["Data & integration", ["Data platform", "Operational database", "Integration & ingestion", "Streaming & events", "Workflow & automation", "RPA & computer use"]],
+      ["Business apps", ["CRM", "ERP", "Contact center", "BI & analytics", "Channel", "Industry solution"]],
+      ["Trust & security", ["Safety & guardrails", "Observability & evals", "Data governance & security", "Identity & access", "Security AI"]]]
+  };
+  function plink(pid) { var p = CAS.products[pid]; return '<span class="pill" data-pid="' + pid + '" style="border-left:3px solid ' + CAS.platforms[p.pf].color + '">' + esc(p.name) + "</span>"; }
+  function stackMatrix(lanes) {
+    var h = '<table class="matrix"><thead><tr><th>Capability</th>' + CAS.stackOrder.map(function (s) { return "<th>" + esc(CAS.stacks[s].name) + '<br><span style="font-weight:400">' + esc(CAS.stacks[s].tag) + "</span></th>"; }).join("") + "</tr></thead><tbody>";
+    var allLanes = CAS.lanes.concat(CAS.bands);
+    Object.keys(CAS.caps).forEach(function (c) {
+      var cap = CAS.caps[c]; if (lanes && lanes.indexOf(cap.lane) < 0) return;
+      var lane = allLanes.filter(function (l) { return l.key === cap.lane; })[0];
+      h += "<tr><td>" + esc(cap.name) + '<br><span class="muted" style="font-weight:400;font-size:11.5px">' + esc(lane.name.split(":")[0]) + "</span></td>" + CAS.stackOrder.map(function (s) {
+        var f = CAS.stacks[s].fit[c] || 3, dot = cap.lane === "gov" || cap.lane === "dev" ? "" : '<span title="fit ' + f + '">' + ["", "○", "◐", "●"][f] + "</span> ";
+        return "<td>" + dot + CAS.stacks[s].map[c].map(plink).join(" ") + "</td>"; }).join("") + "</tr>";
+    });
+    return h + "</tbody></table>";
+  }
+  function vendorMatrix(cats) {
+    var P = Object.keys(CAS.products).map(function (k) { return CAS.products[k]; }), list = [];
+    P.forEach(function (p) { if (list.indexOf(p.cat) < 0) list.push(p.cat); }); list.sort();
+    if (cats) list = cats;
+    var h = '<table class="matrix"><thead><tr><th>Category</th>' + VENDORS.map(function (v) { return "<th>" + esc(v[0]) + "</th>"; }).join("") + "</tr></thead><tbody>";
+    list.forEach(function (c) {
+      h += "<tr><td>" + esc(c) + "</td>" + VENDORS.map(function (v) {
+        return "<td>" + P.filter(function (p) { return p.cat === c && v[1].indexOf(p.pf) >= 0; }).map(function (p) {
+          return plink(p.id) + (p.ai !== "N" ? '<span class="pill ' + p.ai.toLowerCase() + '" style="font-size:10px">' + CAS.aiTypes[p.ai] + "</span>" : "") + "<br>"; }).join("") + "</td>"; }).join("") + "</tr>";
+    });
+    return h + "</tbody></table>";
+  }
+  function draw() {
+    ui.seg($("#tab"), tab, function (v) { tab = v; group = ""; draw(); });
+    var gs = GROUPS[tab];
+    $("#groups").innerHTML = gs.map(function (g) { return '<button class="chip' + (g[0] === (group || "All") ? " on" : "") + '" data-g="' + esc(g[0]) + '">' + esc(g[0]) + "</button>"; }).join("");
+    var sel = gs.filter(function (g) { return g[0] === (group || "All"); })[0] || gs[0];
+    $("#out").innerHTML = tab === "stack" ? stackMatrix(sel[1]) : vendorMatrix(sel[1]);
+    ui.setParams({ tab: tab, g: group }, { tab: "stack", g: "" });
+  }
+  $("#groups").onclick = function (e) { var b = e.target.closest(".chip"); if (!b) return; group = b.dataset.g === "All" ? "" : b.dataset.g; draw(); };
+  $("#out").onclick = function (e) { var p = e.target.closest("[data-pid]"); if (p) ui.productDialog(p.dataset.pid); };
+  draw();
+})();
+</script>
+</body>
+</html>
