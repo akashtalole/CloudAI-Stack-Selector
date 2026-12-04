@@ -7,9 +7,9 @@
   ui.header("board.html");
 
   var DEFAULTS = { domain: CAS.domains[0].slug, uc: "", cloud: "azure", mode: "pro", view: "simplified", display: "branded",
-                   shape: "lanes", flow: "on", dock: "overlay", tier: "std" };
+                   shape: "lanes", flow: "on", dock: "overlay", tier: "std", fw: "" };
   var ENUMS = { cloud: ["azure", "aws", "gcp"], mode: ["pro", "low"], view: ["simplified", "detailed"], display: ["branded", "categorized"],
-                shape: ["lanes", "stack"], flow: ["on", "off"], dock: ["overlay", "docked"], tier: ["eco", "std", "prem"] };
+                shape: ["lanes", "stack"], flow: ["on", "off"], dock: ["overlay", "docked"], tier: ["eco", "std", "prem"], fw: [""].concat(CAS.fwChoices) };
   var state = readState(), lastModel = null, lastSvg = "";
 
   function readState() {
@@ -26,7 +26,7 @@
   function sid() { return CAS.clouds[state.cloud][state.mode]; }
   function stack() { return CAS.stacks[sid()]; }
   function ucById(id) { return domain().ucs.filter(function (u) { return u.id === id; })[0]; }
-  function opts() { return { tier: state.tier }; }
+  function opts() { return { tier: state.tier, fw: state.fw }; }
 
   // ---------- palette ----------
   function palette() {
@@ -34,10 +34,10 @@
     return dark
       ? { bg: "#0c131d", ink: "#e5ecf4", muted: "#95a6ba", lane: "#141e2b", laneS: "#2a3a4e", tile: "#1b2738", tileS: "#33465e",
           plat: "#10233a", platS: "#5b8ff9", platInk: "#9dbcff", arrow: "#6b8299", hl: "#ff9b4a", card: "#1b2738",
-          g: { src: "#94a3b8", int: "#2dd4bf", dat: "#38bdf8", ai: "#60a5fa", ag: "#a78bfa", ch: "#fb923c", usr: "#f472b6", gov: "#facc15", dev: "#a3b1c2" } }
+          g: { src: "#94a3b8", int: "#2dd4bf", dat: "#38bdf8", ai: "#60a5fa", ag: "#a78bfa", ch: "#fb923c", dn: "#22b8cf", usr: "#f472b6", gov: "#facc15", dev: "#a3b1c2" } }
       : { bg: "#f5f7fb", ink: "#142033", muted: "#5b6b80", lane: "#ffffff", laneS: "#d5dde6", tile: "#ffffff", tileS: "#cfd8e3",
           plat: "#eef4ff", platS: "#2f6fed", platInk: "#1f4fb5", arrow: "#7d8fa3", hl: "#e2580b", card: "#ffffff",
-          g: { src: "#64748b", int: "#0f9d8a", dat: "#0284c7", ai: "#2563eb", ag: "#7c3aed", ch: "#ea7a0c", usr: "#db2777", gov: "#b7791f", dev: "#475569" } };
+          g: { src: "#64748b", int: "#0f9d8a", dat: "#0284c7", ai: "#2563eb", ag: "#7c3aed", ch: "#ea7a0c", dn: "#0e7490", usr: "#db2777", gov: "#b7791f", dev: "#475569" } };
   }
 
   // ---------- helpers ----------
@@ -60,9 +60,11 @@
       if (cap && t.caps.indexOf(cap) < 0) t.caps.push(cap);
     }
     d.ucs.forEach(function (u) {
-      u.sources.forEach(function (s) { add("src", "t:" + s.toLowerCase(), { text: s, group: "src" }, u.id); });
+      var y = E.systems(u);
+      y.up.forEach(function (sl) { add("src", "s:" + sl.text.toLowerCase(), { text: sl.text, sys: sl.ids, group: "src" }, u.id); });
+      y.unmatched.forEach(function (s) { add("src", "t:" + s.toLowerCase(), { text: s, group: "src" }, u.id); });
       u.users.forEach(function (s) { add("usr", "t:" + s.toLowerCase(), { text: s, group: "usr" }, u.id); });
-      var b = E.bom(u, S);
+      var b = E.bom(u, S, opts());
       b.order.forEach(function (k) {
         b.lanes[k].list.forEach(function (it) {
           it.caps.forEach(function (c) { add(k, "p:" + it.p.id, { pid: it.p.id, group: k }, u.id, c); });
@@ -72,8 +74,16 @@
     // label tiles
     Object.keys(lanes).forEach(function (k) {
       lanes[k].tiles.forEach(function (t) {
+        if (t.sys) {
+          var g = E.integ(t.sys[0], S), names = t.sys.map(function (id) { return CAS.systems[id].name.split(" (")[0]; });
+          if (state.display === "branded") { t.label = names.length > 2 ? names.slice(0, 2).join(" / ") + " +" + (names.length - 2) : names.join(" / "); t.sub = t.text.split(" (")[0] + " · " + (g.native ? "native connector" : "custom API") + (g.mcp === 2 ? " · MCP" : ""); }
+          else { t.label = t.text.split(" (")[0]; t.sub = names.join(" / "); }
+          t.color = CAS.platforms.SYS.color; return;
+        }
         if (t.text) { t.label = t.text; t.sub = ""; return; }
-        var p = CAS.products[t.pid], capNames = t.caps.map(function (c) { return c === "industry" ? "Industry add-on" : CAS.caps[c].name; });
+        var p = CAS.products[t.pid], capNames = t.caps.map(function (c) {
+          if (c === "writeback") { var gi = E.integ(t.pid, S); return "Write-back · " + (gi.native ? "native connector" : "custom API") + (gi.mcp === 2 ? " · MCP" : ""); }
+          return c === "industry" ? "Industry add-on" : CAS.caps[c].name; });
         if (state.display === "branded") { t.label = p.name; t.sub = capNames.join(" · "); }
         else { t.label = capNames.join(" · "); t.sub = p.name; }
         t.color = CAS.platforms[p.pf].color;
@@ -89,7 +99,7 @@
         var sa = sel && a.ucs.indexOf(sel) >= 0 ? 1 : 0, sb = sel && b.ucs.indexOf(sel) >= 0 ? 1 : 0;
         return sb - sa || b.ucs.length - a.ucs.length || a.label.localeCompare(b.label);
       });
-      if (state.view === "simplified" && (k === "src" || k === "usr") && ts.length > CAP) {
+      if (state.view === "simplified" && (k === "src" || k === "usr" || k === "dn") && ts.length > CAP) {
         var keep = ts.slice(0, CAP - 1), rest = ts.slice(CAP - 1), ucs = [];
         rest.forEach(function (t) { t.ucs.forEach(function (u) { if (ucs.indexOf(u) < 0) ucs.push(u); }); });
         keep.push({ label: "+" + rest.length + " more", sub: "Detailed view shows all", group: k, ucs: ucs, caps: [], more: rest });
@@ -185,7 +195,7 @@
     } else {
       var lw = TW + 2 * PAD, hMain = Math.max.apply(null, lanesOrder.map(function (l) { return colH(l.key); }));
       var platW = 5 * lw + 4 * CG + 32;
-      W = 2 * lw + 2 * CG + platW + 2 * M; var strip2 = ucStrip(W); out.push(strip2.svg); y0 = M + strip2.h;
+      W = 3 * lw + 3 * CG + platW + 2 * M; var strip2 = ucStrip(W); out.push(strip2.svg); y0 = M + strip2.h;
       var x = M, yTop = y0 + 44, xs = {};
       lanesOrder.forEach(function (l) {
         if (l.key === "int") x += 16;
@@ -234,7 +244,7 @@
     h += '<p class="muted" style="font-size:12.5px"><b>KPIs:</b> ' + esc(u.kpis.join(" · ")) + "</p>";
     h += '<div class="sec"><h3>Estimate on ' + esc(st.name) + ' <span class="fit ' + ui.fitClass(e.fit) + '">· ' + e.fit.label + " " + e.fit.score + "/100</span></h3>";
     h += '<div class="phase">' + e.phases.map(function (p) {
-      return "<div><span>" + esc(p.name) + "</span><b>" + p.weeks + " wk</b><span>" + p.days + " person-days · team " + p.team + "</span><span>" + E.money(p.cost) + "</span></div>"; }).join("") + "</div>";
+      return "<div><span>" + esc(p.name) + "</span><b>" + p.weeks + " wk</b><span>" + p.days + " person-days · team " + p.team + (p.sysDays ? " · ≈" + Math.round(p.sysDays) + "d integrations" : "") + "</span><span>" + E.money(p.cost) + "</span></div>"; }).join("") + "</div>";
     h += '<p style="margin:8px 0 2px"><b>Run cost:</b> ' + E.money(e.run.total) + "/month <span class=\"muted\">(" + E.money(e.run.low) + "–" + E.money(e.run.high) + (e.run.lic ? "; licences " + E.money(e.run.lic) : "") + ")</span><br>" +
       "<b>Modelled benefit:</b> " + E.money(e.roi.benefit) + "/month · payback " + (e.roi.payback ? e.roi.payback.toFixed(1) + " months" : "n/a") + "</p>";
     if (e.fit.gaps.length) h += '<p class="muted" style="font-size:12.5px">Fit gaps: ' + e.fit.gaps.map(function (g) { return g.cap === "external" ? "customer-facing channel" : CAS.caps[g.cap].name; }).join(", ") + "</p>";
@@ -248,12 +258,13 @@
     });
     h += '</tbody></table><p class="muted" style="font-size:12px">Click a row to switch the board. Build = PoC + MVP + production at the default blended rate.</p></div>';
     // BOM
-    var b = E.bom(u, S);
+    var b = E.bom(u, S, opts());
+    if (b.fw) h += '<p style="font-size:12.5px"><b>Agent framework:</b> ' + esc(CAS.products[b.fw.id].name) + ' <span class="muted">(' + esc(CAS.fwTypes[b.fw.f.type]) + "; agent effort ×" + b.fw.ef.toFixed(2) + ")</span></p>";
     h += '<div class="sec"><h3>Bill of materials</h3>' + b.order.map(function (k) {
       var l = CAS.lanes.concat(CAS.bands).filter(function (x) { return x.key === k; })[0];
       return '<p style="margin:4px 0;font-size:12.5px"><b>' + esc(l.name.split(":")[0]) + ":</b> " + b.lanes[k].list.map(function (t) {
         return '<a href="#" data-pid="' + t.p.id + '">' + esc(t.p.name) + "</a>"; }).join(", ") + "</p>"; }).join("") + "</div>";
-    h += '<div class="sec"><h3>Sources → users</h3><p style="font-size:12.5px">' + esc(u.sources.join(" · ")) + ' <br>→ <b>' + esc(u.users.join(" · ")) + "</b></p></div>";
+    h += integrationsHtml(b.sys, S) + '<div class="sec"><h3>Users</h3><p style="font-size:12.5px">' + esc(u.users.join(" · ")) + "</p></div>";
     h += '<div class="sec"><h3>FDE PoC playbook</h3><ol style="font-size:12.5px;padding-left:18px">' +
       "<li><b>Day 1–2:</b> agree the KPI baseline (" + esc(u.kpis[0]) + ") and pick 20–50 golden examples.</li>" +
       "<li><b>Day 2–4:</b> stand up " + esc(b.lanes.ag ? b.lanes.ag.list[0].p.name : st.tag) + " with " + esc((b.lanes.ai || b.lanes.dat || { list: [{ p: { name: "the model" } }] }).list[0].p.name) + " on sample data.</li>" +
@@ -266,6 +277,26 @@
       var st3 = CAS.stacks[tr.dataset.stack]; state.cloud = st3.cloud; state.mode = st3.mode; sync(); }; });
     bindPid();
   }
+  /* Upstream / downstream integrations for one use case on the current stack. */
+  function integrationsHtml(y, S) {
+    if (!y.up.length && !y.down.length && !y.unmatched.length) return "";
+    var st = CAS.stacks[S];
+    function row(id, dir) {
+      var g = E.integ(id, S), sy = CAS.systems[id];
+      return '<tr><td><a href="#" data-pid="' + id + '">' + esc(sy.name) + '</a><br><span class="muted" style="font-size:11px">' + esc(dir) + '</span></td><td style="font-size:12px">' +
+        (g.native ? "<b>Native</b> · " : "<b>Custom</b> · ") + esc(g.how) + "</td><td>" + ["—", "○", "●"][g.mcp] + "</td><td>" + (g.a2a ? "●" : "—") + "</td></tr>";
+    }
+    var h = '<div class="sec"><h3>Integrations on ' + esc(st.short) + '</h3><table><thead><tr><th>System</th><th>How</th><th title="MCP server: ● vendor, ○ community or preview">MCP</th><th>A2A</th></tr></thead><tbody>';
+    y.up.forEach(function (sl) {
+      h += row(sl.ids[0], "Source · " + sl.text.split(" (")[0] + (y.down.indexOf(sl.ids[0]) >= 0 ? " · write-back" : "") +
+        (sl.ids.length > 1 ? " · or " + sl.ids.slice(1).map(function (x) { return CAS.systems[x].name.split(" (")[0]; }).join(", ") : ""));
+    });
+    var upIds = y.up.map(function (sl) { return sl.ids[0]; });
+    y.down.forEach(function (id) { if (upIds.indexOf(id) < 0) h += row(id, "Write-back target"); });
+    h += "</tbody></table>";
+    if (y.unmatched.length) h += '<p class="muted" style="font-size:12px">Other sources: ' + esc(y.unmatched.join(" · ")) + "</p>";
+    return h + '<p class="muted" style="font-size:12px">Native = prebuilt connector on this stack; custom = wrap the vendor API, ideally as an MCP tool behind the gateway. <a href="systems.html">All systems</a></p></div>';
+  }
   function bindPid() {
     body.querySelectorAll("a[data-pid]").forEach(function (a) { a.onclick = function (ev) { ev.preventDefault(); openPanel(ui.productHtml(CAS.products[a.dataset.pid], { noUcs: false })); }; });
   }
@@ -275,6 +306,10 @@
       return '<a href="#" data-uc="' + u.id + '">' + esc(u.title) + "</a>"; }).join(" · ") + "</p></div>";
     if (t.more) {
       openPanel("<h2>" + esc(t.label) + "</h2><ul>" + t.more.map(function (m) { return "<li>" + esc(m.label) + "</li>"; }).join("") + "</ul>" + ucList);
+    } else if (t.sys) {
+      openPanel("<h2>" + esc(t.text) + '</h2><p class="muted">Upstream source on the ' + esc(d.name) + " board. How each candidate system connects on the six stacks:</p>" +
+        t.sys.map(function (id) { return ui.systemHtml(id, { title: true }); }).join("") + ucList);
+      panel.style.width = "620px";
     } else if (!t.pid) {
       openPanel("<h2>" + esc(t.label) + "</h2><p class=\"muted\">" + (t.group === "src" ? "Source system or data feed" : "Users and outcomes") + " on the " + esc(d.name) + " board.</p>" + ucList);
     } else {
@@ -311,6 +346,11 @@
   });
   selD.onchange = function () { state.domain = selD.value; state.uc = ""; sync(); };
   selU.onchange = function () { state.uc = selU.value; sync(); };
+  var fwSel0 = document.getElementById("sel-fw");
+  fwSel0.innerHTML = '<option value="">Cloud-native SDK (default)</option>' + ["native", "oss"].map(function (ty) {
+    return '<optgroup label="' + esc(CAS.fwTypes[ty]) + '">' + CAS.fwChoices.filter(function (id) { return CAS.frameworks[id].type === ty; }).map(function (id) {
+      return '<option value="' + id + '">' + esc(CAS.products[id].name) + "</option>"; }).join("") + "</optgroup>"; }).join("");
+  fwSel0.onchange = function () { state.fw = fwSel0.value; sync(); };
   function fillUc() {
     selU.innerHTML = '<option value="">All use cases</option>' + domain().ucs.map(function (u) { return '<option value="' + u.id + '">' + esc(u.title) + "</option>"; }).join("");
     selU.value = state.uc;
@@ -319,6 +359,9 @@
     ui.seg(document.getElementById("seg-cloud"), state.cloud, function (v) { state.cloud = v; sync(); });
     ui.seg(document.getElementById("seg-mode"), state.mode, function (v) { state.mode = v; sync(); });
     document.querySelectorAll("#options .seg").forEach(function (el) { ui.seg(el, state[el.dataset.key], function (v) { state[el.dataset.key] = v; sync(); }); });
+    var fwSel = document.getElementById("sel-fw");
+    fwSel.value = state.fw; fwSel.disabled = state.mode === "low";
+    fwSel.title = state.mode === "low" ? "Low-code stacks use their builder's own orchestration" : "Replace the cloud's native agent SDK (the managed runtime stays)";
   }
   function hideMenus() { ["options", "exports"].forEach(function (id) { document.getElementById(id).hidden = true; }); }
   function toggleMenu(btn, id) {
@@ -355,10 +398,11 @@
     var d = domain(), S = sid();
     return { generator: "CloudAI Stack Selector", domain: d.name, stack: CAS.stacks[S].name, view: state,
       lanes: Object.keys(lastModel.lanes).map(function (k) { return { lane: lastModel.lanes[k].lane.name, tiles: lastModel.lanes[k].tiles.map(function (t) {
-        return { label: t.label, product: t.pid || null, capabilities: t.caps, useCases: t.ucs }; }) }; }),
+        return { label: t.label, product: t.pid || null, systems: t.sys || null, capabilities: t.caps, useCases: t.ucs }; }) }; }),
       useCases: d.ucs.map(function (u) { var e = E.estimate(u, S, opts()); return { id: u.id, title: u.title, autonomy: CAS.autonomy[u.aut],
         phases: e.phases.map(function (p) { return { phase: p.name, weeks: p.weeks, personDays: p.days, cost: Math.round(p.cost) }; }),
-        runPerMonth: Math.round(e.run.total), fit: e.fit.score }; }) };
+        runPerMonth: Math.round(e.run.total), fit: e.fit.score, framework: e.fw ? e.fw.id : null,
+        upstream: e.sys.up.map(function (sl) { return { source: sl.text, systems: sl.ids }; }), downstream: e.sys.down }; }) };
   }
   function drawio() {
     var cells = [], n = 2;

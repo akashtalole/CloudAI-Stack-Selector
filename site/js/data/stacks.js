@@ -5,13 +5,14 @@
   var CAS = window.CAS = window.CAS || {};
 
   CAS.lanes = [
-    { key: "src", id: "SRC", name: "Sources & systems of record", step: "1", group: "src" },
+    { key: "src", id: "SRC", name: "Upstream sources & systems", step: "1", group: "src" },
     { key: "int", id: "INT", name: "Integrate & ingest", step: "2", group: "int", platform: true },
     { key: "dat", id: "DAT", name: "Data & knowledge", step: "3", group: "dat", platform: true },
     { key: "ai",  id: "AI",  name: "AI models & services", step: "4", group: "ai", platform: true },
     { key: "ag",  id: "AG",  name: "Agents & orchestration", step: "5", group: "ag", platform: true },
     { key: "ch",  id: "CH",  name: "Channels & experience", step: "6", group: "ch", platform: true },
-    { key: "usr", id: "USR", name: "Users & outcomes", step: "7", group: "usr" }
+    { key: "dn",  id: "DN",  name: "Downstream systems (write-back)", step: "7", group: "dn" },
+    { key: "usr", id: "USR", name: "Users & outcomes", step: "8", group: "usr" }
   ];
   CAS.bands = [
     { key: "gov", id: "GOV", name: "Trust layer: AI gateway · MCP gateway · identity · guardrails · observability · data security", group: "gov" },

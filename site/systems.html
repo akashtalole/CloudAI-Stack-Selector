@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Enterprise systems &amp; integrations · CloudAI Stack Selector</title>
+<meta name="description" content="Upstream and downstream enterprise systems (Salesforce, SAP, Siemens Teamcenter, Epic, Guidewire, Snowflake, Databricks and more) with native connector coverage, MCP and A2A readiness across Azure, Power Platform, AWS and Google Cloud.">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header id="top"></header>
+<div class="wrap">
+  <h1>Enterprise systems &amp; integrations</h1>
+  <p class="lead">The upstream sources and downstream write-back targets that use cases connect to: CRM, ERP, PLM (including Siemens Teamcenter, Polarion, Opcenter and Insights Hub),
+    EHR, core insurance, data platforms, iPaaS and collaboration tools. For each system you can see whether every stack has a prebuilt connector, whether the vendor ships an MCP server,
+    whether its own agents speak A2A, and how many use cases rely on it. Click a row for integration notes on each stack.</p>
+  <div class="filters">
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+      <input id="q" type="search" placeholder="Search systems, vendors, interfaces…" style="width:min(420px,100%)" aria-label="Search systems">
+      <label class="ctl">Direction <select id="dir"><option value="">Any</option><option value="up">Source (read)</option><option value="down">Write-back target</option></select></label>
+      <label class="ctl"><input type="checkbox" id="mcp"> Vendor MCP server</label>
+      <label class="ctl"><input type="checkbox" id="a2a"> A2A agents</label>
+      <span class="muted" id="count"></span>
+    </div>
+    <div class="chips" id="grp" aria-label="System group"></div>
+  </div>
+  <div style="overflow:auto" id="out"></div>
+  <p class="foot">● native prebuilt connector · ○ custom API (stack columns) (wrap it as an MCP tool behind the AI / MCP gateway). MCP: ● vendor server, ○ community or preview, — none.
+    Connector coverage and MCP / A2A status change quickly (late-2026 snapshot): confirm with each vendor before you commit.</p>
+</div>
+<script src="js/data/products.js"></script>
+<script src="js/data/stacks.js"></script>
+<script src="js/data/systems.js"></script>
+<script src="js/data/frameworks.js"></script>
+<script src="js/data/domains.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/common.js"></script>
+<script>
+(function () {
+  var CAS = window.CAS, E = CAS.engine, ui = CAS.ui, esc = ui.esc, $ = ui.$;
+  ui.header("systems.html");
+  var GROUPS = [["All", null], ["CRM & service", ["CRM", "Customer service", "ITSM / ESM", "Contact centre platform", "Communications", "Marketing & content", "Commerce"]],
+    ["ERP, finance & HR", ["ERP", "Procurement", "HCM", "Loan origination", "Core banking", "Financial crime"]],
+    ["PLM & engineering", ["PLM", "ALM & requirements", "CAD", "MES", "Industrial IoT", "Industrial data", "EAM / CMMS", "Design & construction", "Construction management"]],
+    ["Industry cores", ["Core insurance", "EHR", "Life-sciences suite", "Pharmacovigilance", "Supply-chain planning", "WMS / TMS", "Property management", "Learning management", "Travel distribution"]],
+    ["Data & integration", ["Data platform", "Event streaming", "iPaaS / API management", "iPaaS", "Data integration & MDM", "Legacy data integration"]],
+    ["Collaboration, dev & security", ["Email & calendar", "Content & documents", "Work management & wiki", "Source control & CI", "Collaboration", "Enterprise content (ECM)", "Identity", "SIEM & observability", "EDR / XDR", "Developer portal"]],
+    ["Reference data", ["Market & reference data", "Public filings", "Public registry"]]];
+  var q = ui.params(), st = { q: q.get("q") || "", g: q.get("g") || "", dir: q.get("dir") || "", mcp: q.get("mcp") === "1", a2a: q.get("a2a") === "1" };
+  // use-case counts
+  var used = {};
+  CAS.domains.forEach(function (d) { d.ucs.forEach(function (u) {
+    var y = E.systems(u), seen = {};
+    y.up.forEach(function (sl) { sl.ids.forEach(function (id) { seen[id] = 1; }); });
+    y.down.forEach(function (id) { seen[id] = 1; });
+    Object.keys(seen).forEach(function (id) { (used[id] = used[id] || []).push({ d: d, u: u }); });
+  }); });
+  $("#q").value = st.q; $("#dir").value = st.dir; $("#mcp").checked = st.mcp; $("#a2a").checked = st.a2a;
+  function draw() {
+    $("#grp").innerHTML = GROUPS.map(function (g) { return '<button class="chip' + (g[0] === (st.g || "All") ? " on" : "") + '" data-g="' + esc(g[0]) + '">' + esc(g[0]) + "</button>"; }).join("");
+    var grp = GROUPS.filter(function (g) { return g[0] === (st.g || "All"); })[0] || GROUPS[0], qq = st.q.toLowerCase();
+    var list = Object.keys(CAS.systems).map(function (k) { return CAS.systems[k]; }).filter(function (y) {
+      if (grp[1] && grp[1].indexOf(y.cat) < 0) return false;
+      if (st.dir === "up" && y.dir === "down") return false;
+      if (st.dir === "down" && y.dir === "up") return false;
+      if (st.mcp && y.mcp < 2) return false;
+      if (st.a2a && !y.a2a) return false;
+      return !qq || (y.name + " " + y.vendor + " " + y.cat + " " + y.methods + " " + y.agent).toLowerCase().indexOf(qq) >= 0;
+    });
+    list.sort(function (a, b) { return (used[b.id] || []).length - (used[a.id] || []).length || a.name.localeCompare(b.name); });
+    $("#count").textContent = list.length + " of " + Object.keys(CAS.systems).length + " systems";
+    var h = '<table class="matrix compact"><thead><tr><th>System</th><th>Category</th><th>Direction</th>' + CAS.stackOrder.map(function (s) { return '<th class="num" title="' + esc(CAS.stacks[s].name) + '">' + esc(CAS.stacks[s].short) + "</th>"; }).join("") +
+      '<th class="num">MCP</th><th class="num">A2A</th><th>Vendor AI / agents</th><th class="num">Use cases</th></tr></thead><tbody>';
+    list.forEach(function (y) {
+      h += '<tr class="click" data-pid="' + y.id + '"><td>' + esc(y.name) + '<br><span class="muted" style="font-weight:400;font-size:11.5px">' + esc(y.vendor) + "</span></td><td>" + esc(y.cat) + "</td><td>" + { up: "Source", down: "Target", both: "Both" }[y.dir] + "</td>" +
+        CAS.stackOrder.map(function (s) { var g = E.integ(y.id, s); return '<td class="num ' + (g.native ? "fit s" : "muted") + '" title="' + esc(g.how) + '">' + (g.native ? "●" : "○") + "</td>"; }).join("") +
+        '<td class="num">' + ["—", "○", "●"][y.mcp] + '</td><td class="num">' + (y.a2a ? "●" : "—") + '</td><td style="font-size:12px">' + esc(y.agent || "—") + '</td><td class="num">' + (used[y.id] || []).length + "</td></tr>";
+    });
+    $("#out").innerHTML = h + "</tbody></table>";
+    ui.setParams({ q: st.q, g: st.g, dir: st.dir, mcp: st.mcp ? "1" : "", a2a: st.a2a ? "1" : "" });
+  }
+  $("#grp").onclick = function (e) { var b = e.target.closest(".chip"); if (!b) return; st.g = b.dataset.g === "All" ? "" : b.dataset.g; draw(); };
+  $("#q").oninput = function () { st.q = this.value; draw(); };
+  $("#dir").onchange = function () { st.dir = this.value; draw(); };
+  $("#mcp").onchange = function () { st.mcp = this.checked; draw(); };
+  $("#a2a").onchange = function () { st.a2a = this.checked; draw(); };
+  $("#out").onclick = function (e) { var r = e.target.closest("[data-pid]"); if (r) ui.productDialog(r.dataset.pid); };
+  draw();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agentic AI frameworks · CloudAI Stack Selector</title>
+<meta name="description" content="Compare agentic AI frameworks: cloud-native SDKs (Microsoft Agent Framework, Strands Agents, Google ADK), managed runtimes, and open-source frameworks such as LangGraph, CrewAI, Pydantic AI, Mastra and more, with MCP, A2A, memory, durability and hosting on each cloud.">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header id="top"></header>
+<div class="wrap">
+  <h1>Agentic AI frameworks</h1>
+  <p class="lead">Cloud-native SDKs, managed agent runtimes, independent open-source frameworks, open-source low-code builders, and the protocol, memory and durability layers around them.
+    Choose a framework on the <a href="board.html">board</a> or in the <a href="estimate.html">estimator</a> (pro-code stacks) to swap it for the cloud's native SDK and see the effect on effort.</p>
+  <div class="panel" style="margin:12px 0">
+    <h2 style="margin-top:0">Quick guide</h2>
+    <ul style="margin:0;padding-left:18px;font-size:13.5px">
+      <li><b>Default to the cloud's own SDK</b> (Microsoft Agent Framework, Strands Agents, ADK) when the customer is committed to one cloud: the managed runtime, identity, guardrails and observability work with the least glue code.</li>
+      <li><b>Pick LangGraph, Pydantic AI, Mastra or the OpenAI / Claude Agent SDKs</b> for portability across clouds or a team that already knows them. All three managed runtimes (Foundry hosted agents, AgentCore Runtime, Agent Engine) can host them.</li>
+      <li><b>Use CrewAI, Agno or BeeAI</b> for fast role-based multi-agent prototypes. Use <b>LlamaIndex or Haystack</b> for document-heavy agentic RAG, and <b>DSPy</b> when you can measure quality and want prompts optimised automatically.</li>
+      <li><b>Low-code:</b> use Copilot Studio, Amazon Quick Suite / Bedrock Agents or Gemini Enterprise inside each estate. Dify, Langflow, Flowise or n8n suit self-hosted or cloud-neutral needs.</li>
+      <li><b>Add layers as needed:</b> MCP for tools, A2A to reach vendor agents (Agentforce, Joule, ServiceNow, Workday), Temporal for long-running durable processes, and Mem0, Zep or Letta for long-term memory.</li>
+    </ul>
+  </div>
+  <div class="filters">
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+      <input id="q" type="search" placeholder="Search frameworks, languages…" style="width:min(380px,100%)" aria-label="Search frameworks">
+      <label class="ctl">Language <select id="lang"><option value="">Any</option><option>Python</option><option>TypeScript</option><option>.NET</option><option>Java</option><option>Go</option></select></label>
+      <label class="ctl"><input type="checkbox" id="mcp"> MCP built in</label>
+      <label class="ctl"><input type="checkbox" id="a2a"> A2A built in</label>
+      <span class="muted" id="count"></span>
+    </div>
+    <div class="chips" id="type" aria-label="Framework type"></div>
+  </div>
+  <div style="overflow:auto" id="out"></div>
+  <p class="foot">MCP / A2A: ● built in · ○ via adapter or community package · — none. Effort shows agent-lane build effort relative to the cloud's native SDK, as used by the estimator
+    (+10% when a cloud-native SDK runs on another vendor's cloud). Late-2026 snapshot: check releases before you commit.</p>
+</div>
+<script src="js/data/products.js"></script>
+<script src="js/data/stacks.js"></script>
+<script src="js/data/systems.js"></script>
+<script src="js/data/frameworks.js"></script>
+<script src="js/data/domains.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/common.js"></script>
+<script>
+(function () {
+  var CAS = window.CAS, ui = CAS.ui, esc = ui.esc, $ = ui.$;
+  ui.header("frameworks.html");
+  var q = ui.params(), st = { q: q.get("q") || "", t: q.get("t") || "", lang: q.get("lang") || "", mcp: q.get("mcp") === "1", a2a: q.get("a2a") === "1" };
+  $("#q").value = st.q; $("#lang").value = st.lang; $("#mcp").checked = st.mcp; $("#a2a").checked = st.a2a;
+  var DOT = ["—", "○", "●"], CL = { azure: "Azure", aws: "AWS", gcp: "Google Cloud" };
+  function draw() {
+    $("#type").innerHTML = [["", "All types"]].concat(Object.keys(CAS.fwTypes).map(function (k) { return [k, CAS.fwTypes[k]]; })).map(function (t) {
+      return '<button class="chip' + (t[0] === st.t ? " on" : "") + '" data-t="' + t[0] + '">' + esc(t[1]) + "</button>"; }).join("");
+    var qq = st.q.toLowerCase();
+    var list = CAS.fwOrder.map(function (id) { return CAS.frameworks[id]; }).filter(function (f) {
+      var p = CAS.products[f.id];
+      if (st.t && f.type !== st.t) return false;
+      if (st.lang && f.lang.indexOf(st.lang) < 0) return false;
+      if (st.mcp && f.mcp < 2) return false;
+      if (st.a2a && f.a2a < 2) return false;
+      return !qq || (p.name + " " + f.lang + " " + f.multi + " " + f.bestFor + " " + p.desc).toLowerCase().indexOf(qq) >= 0;
+    });
+    $("#count").textContent = list.length + " of " + CAS.fwOrder.length;
+    var h = '<table class="matrix compact"><thead><tr><th>Framework</th><th>Type</th><th>Languages</th><th>Multi-agent</th><th class="num">MCP</th><th class="num">A2A</th><th>Memory</th><th>Durable</th><th class="num">OTel</th><th>Runs on</th><th>Best for</th><th class="num">Effort</th></tr></thead><tbody>';
+    list.forEach(function (f) {
+      var p = CAS.products[f.id];
+      h += '<tr class="click" data-pid="' + f.id + '"><td><span style="border-left:3px solid ' + CAS.platforms[p.pf].color + ';padding-left:6px">' + esc(p.name) + "</span>" + (p.status !== "GA" ? ' <span class="pill">' + esc(p.status) + "</span>" : "") +
+        '<br><span class="muted" style="font-weight:400;font-size:11.5px">' + esc(f.licence) + "</span></td><td style=\"font-size:12px\">" + esc(CAS.fwTypes[f.type]) + '</td><td style="font-size:12px">' + esc(f.lang) +
+        '</td><td style="font-size:12px">' + esc(f.multi) + '</td><td class="num">' + DOT[f.mcp] + '</td><td class="num">' + DOT[f.a2a] + '</td><td style="font-size:12px">' + esc(f.memory) +
+        '</td><td style="font-size:12px">' + esc(f.durable) + '</td><td class="num">' + (f.otel ? "●" : "—") + '</td><td class="wide" style="font-size:11.5px">' +
+        ["azure", "aws", "gcp"].filter(function (c) { return f.host[c]; }).map(function (c) { return "<b>" + CL[c] + ":</b> " + esc(f.host[c]); }).join("<br>") +
+        '</td><td style="font-size:12px">' + esc(f.bestFor) + '</td><td class="num">' + (CAS.fwChoices.indexOf(f.id) >= 0 ? "×" + f.ef.toFixed(2) : "—") + "</td></tr>";
+    });
+    $("#out").innerHTML = h + "</tbody></table>";
+    ui.setParams({ q: st.q, t: st.t, lang: st.lang, mcp: st.mcp ? "1" : "", a2a: st.a2a ? "1" : "" });
+  }
+  $("#type").onclick = function (e) { var b = e.target.closest(".chip"); if (!b) return; st.t = b.dataset.t; draw(); };
+  $("#q").oninput = function () { st.q = this.value; draw(); };
+  $("#lang").onchange = function () { st.lang = this.value; draw(); };
+  $("#mcp").onchange = function () { st.mcp = this.checked; draw(); };
+  $("#a2a").onchange = function () { st.a2a = this.checked; draw(); };
+  $("#out").onclick = function (e) { var r = e.target.closest("[data-pid]"); if (r) ui.productDialog(r.dataset.pid); };
+  draw();
+})();
+</script>
+</body>
+</html>

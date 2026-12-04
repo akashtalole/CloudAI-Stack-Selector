@@ -14,7 +14,7 @@
   }
   theme();
 
-  var NAV = [["index.html", "Domains"], ["board.html", "Board"], ["estimate.html", "Estimator"], ["catalog.html", "Catalog"], ["compare.html", "Compare"]];
+  var NAV = [["index.html", "Domains"], ["board.html", "Board"], ["estimate.html", "Estimator"], ["catalog.html", "Catalog"], ["systems.html", "Systems"], ["frameworks.html", "Frameworks"], ["compare.html", "Compare"]];
   function header(active, extra) {
     var h = document.getElementById("top");
     h.className = "bar";
@@ -65,7 +65,7 @@
     return '<span class="pill vendor" style="background:' + pf.color + '">' + esc(pf.name) + "</span>";
   }
   function aiPill(p) { return '<span class="pill ' + p.ai.toLowerCase() + '">' + CAS.aiTypes[p.ai] + "</span>"; }
-  function codePills(p) { return p.code.split("").map(function (c) { return '<span class="pill">' + CAS.codeLevels[c] + "</span>"; }).join(""); }
+  function codePills(p) { return p.code.split("").filter(Boolean).map(function (c) { return '<span class="pill">' + CAS.codeLevels[c] + "</span>"; }).join(""); }
 
   /* Product detail HTML (used by board panel and catalog dialog). */
   function productHtml(p, opts) {
@@ -77,6 +77,8 @@
       (p.mcp ? '<span class="pill">' + CAS.mcpLabels[p.mcp] + "</span>" : "") + (p.status !== "GA" ? '<span class="pill">' + esc(p.status) + "</span>" : "") +
       '</div><p>' + esc(p.desc) + "</p><p><b>Category:</b> " + esc(p.cat) + "<br><b>Pricing (indicative):</b> " + esc(p.price) + "</p>" +
       '<p><a href="' + esc(p.url) + '" target="_blank" rel="noopener">Product page ↗</a></p>';
+    if (p.sys) h += systemHtml(p.id);
+    if (CAS.frameworks && CAS.frameworks[p.id]) h += frameworkHtml(p.id);
     if (opts.extra) h += opts.extra;
     var sk = Object.keys(stacks);
     if (sk.length) h += '<div class="sec"><h3>Role in each stack</h3><ul>' + sk.map(function (sid) {
@@ -86,16 +88,41 @@
       (use.ucs.length > 24 ? " …" : "") + "</p></div>";
     return h;
   }
+  var DIR = { up: "Upstream source", down: "Downstream target", both: "Source and write-back target" };
+  /* Integration table for one enterprise system across the six stacks. */
+  function systemHtml(id, opts) {
+    opts = opts || {};
+    var y = CAS.systems[id], h = '<div class="sec">';
+    if (opts.title) h += '<h3><a href="#" data-pid="' + id + '">' + esc(y.name) + "</a></h3>";
+    else h += "<h3>Integration</h3>";
+    h += '<p style="font-size:12.5px"><b>' + esc(DIR[y.dir]) + "</b> · " + esc(y.cat) + " · " + esc(y.vendor) +
+      "<br><b>Interfaces:</b> " + esc(y.methods) + (y.agent ? "<br><b>Vendor AI / agents:</b> " + esc(y.agent) : "") +
+      "<br><b>MCP:</b> " + ["none: wrap the API behind your MCP gateway", "community or preview server", "vendor MCP server"][y.mcp] + " · <b>A2A:</b> " + (y.a2a ? "vendor agents interoperate over A2A" : "—") + "</p>";
+    h += '<table><thead><tr><th>Stack</th><th>Connector</th><th>How</th></tr></thead><tbody>' + CAS.stackOrder.map(function (sid) {
+      var g = CAS.engine.integ(id, sid);
+      return "<tr><td>" + esc(CAS.stacks[sid].short) + "</td><td>" + (g.native ? '<span class="fit s">Native</span>' : '<span class="fit g">Custom</span>') + '</td><td style="font-size:12px">' + esc(g.how) + "</td></tr>";
+    }).join("") + "</tbody></table></div>";
+    return h;
+  }
+  function frameworkHtml(id) {
+    var f = CAS.frameworks[id], yes = ["—", "via adapter", "built in"];
+    var host = ["azure", "aws", "gcp"].filter(function (c) { return f.host[c]; }).map(function (c) { return "<li><b>" + { azure: "Azure", aws: "AWS", gcp: "Google Cloud" }[c] + ":</b> " + esc(f.host[c]) + "</li>"; }).join("");
+    return '<div class="sec"><h3>Agent framework</h3><p style="font-size:12.5px"><b>' + esc(CAS.fwTypes[f.type]) + "</b> · " + esc(f.lang) + " · " + esc(f.licence) +
+      "<br><b>Multi-agent:</b> " + esc(f.multi) + "<br><b>MCP:</b> " + yes[f.mcp] + " · <b>A2A:</b> " + yes[f.a2a] + " · <b>OpenTelemetry:</b> " + (f.otel ? "yes" : "—") +
+      "<br><b>Memory:</b> " + esc(f.memory) + " · <b>Durable:</b> " + esc(f.durable) + "<br><b>Best for:</b> " + esc(f.bestFor) + "</p>" +
+      (host ? '<p style="font-size:12.5px;margin-bottom:0"><b>Where it runs</b></p><ul style="font-size:12.5px">' + host + "</ul>" : "") + "</div>";
+  }
   function productDialog(pid) {
     var d = document.getElementById("pdlg");
     if (!d) { d = document.createElement("dialog"); d.id = "pdlg"; document.body.appendChild(d);
       d.addEventListener("click", function (e) { if (e.target === d || e.target.closest(".close")) d.close(); }); }
     d.innerHTML = '<button class="btn close" style="float:right">Close</button>' + productHtml(CAS.products[pid]);
-    d.showModal();
+    d.querySelectorAll("a[data-pid]").forEach(function (a) { a.onclick = function (e) { e.preventDefault(); productDialog(a.dataset.pid); }; });
+    if (!d.open) d.showModal();
   }
   function fitClass(f) { return f.score >= 88 ? "s" : f.score >= 70 ? "g" : "x"; }
 
   CAS.ui = { esc: esc, $: $, theme: theme, header: header, params: params, setParams: setParams, toast: toast, download: download,
              copy: copy, seg: seg, vendorPill: vendorPill, aiPill: aiPill, codePills: codePills, productHtml: productHtml,
-             productDialog: productDialog, fitClass: fitClass };
+             productDialog: productDialog, fitClass: fitClass, systemHtml: systemHtml, frameworkHtml: frameworkHtml };
 })();
