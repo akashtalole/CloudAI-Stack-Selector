@@ -264,7 +264,7 @@
       var l = CAS.lanes.concat(CAS.bands).filter(function (x) { return x.key === k; })[0];
       return '<p style="margin:4px 0;font-size:12.5px"><b>' + esc(l.name.split(":")[0]) + ":</b> " + b.lanes[k].list.map(function (t) {
         return '<a href="#" data-pid="' + t.p.id + '">' + esc(t.p.name) + "</a>"; }).join(", ") + "</p>"; }).join("") + "</div>";
-    h += integrationsHtml(b.sys, S) + '<div class="sec"><h3>Users</h3><p style="font-size:12.5px">' + esc(u.users.join(" · ")) + "</p></div>";
+    h += '<div id="arch-sec"></div>' + integrationsHtml(b.sys, S) + '<div class="sec"><h3>Users</h3><p style="font-size:12.5px">' + esc(u.users.join(" · ")) + "</p></div>";
     h += '<div class="sec"><h3>FDE PoC playbook</h3><ol style="font-size:12.5px;padding-left:18px">' +
       "<li><b>Day 1–2:</b> agree the KPI baseline (" + esc(u.kpis[0]) + ") and pick 20–50 golden examples.</li>" +
       "<li><b>Day 2–4:</b> stand up " + esc(b.lanes.ag ? b.lanes.ag.list[0].p.name : st.tag) + " with " + esc((b.lanes.ai || b.lanes.dat || { list: [{ p: { name: "the model" } }] }).list[0].p.name) + " on sample data.</li>" +
@@ -273,6 +273,7 @@
       '<p style="font-size:12.5px"><b>Quickstarts:</b> ' + st.start.map(function (q) { return '<a href="' + esc(q[1]) + '" target="_blank" rel="noopener">' + esc(q[0]) + "</a>"; }).join(" · ") + "</p></div>";
     openPanel(h);
     document.getElementById("btn-brief").onclick = function () { ui.copy(E.brief(domain(), u, S, opts()), "Brief copied as Markdown"); };
+    ui.archifySection(document.getElementById("arch-sec"), domain(), u, S, opts());
     body.querySelectorAll("tr[data-stack]").forEach(function (tr) { tr.onclick = function () {
       var st3 = CAS.stacks[tr.dataset.stack]; state.cloud = st3.cloud; state.mode = st3.mode; sync(); }; });
     bindPid();
@@ -389,6 +390,11 @@
       img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(lastSvg);
     } else if (kind === "json") ui.download(fileBase() + ".json", JSON.stringify(jsonExport(), null, 2), "application/json");
     else if (kind === "drawio") ui.download(fileBase() + ".drawio", drawio(), "application/xml");
+    else if (kind === "archify") {
+      if (!state.uc) { ui.toast("Select a use case first"); return; }
+      if (!CAS.archify.supported(sid())) { ui.toast("Enterprise diagrams: switch to Azure or AWS"); return; }
+      ui.download(state.uc + "." + sid() + ".spec.json", CAS.archify.json(domain(), ucById(state.uc), sid(), opts()), "application/json");
+    }
     else if (kind === "md") {
       if (!state.uc) { ui.toast("Select a use case first"); return; }
       ui.download(fileBase() + ".md", E.brief(domain(), ucById(state.uc), sid(), opts()), "text/markdown");

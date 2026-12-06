@@ -32,6 +32,10 @@ build cost, monthly run cost and ROI.
   Switch cloud and pro/low-code, or swap the agent framework on pro-code stacks. Trace a use case, and click any box for equivalents on other stacks or for a system's integration options. Export SVG, PNG, draw.io, JSON, a Markdown brief, or print.
 - **Estimator** (`estimate.html`): adjust volumes, rates, model tier, seat assumptions and agent framework. You get a Gantt chart, a phase table, run-cost line items,
   an upstream / downstream integration table, a six-stack comparison, the bill of materials, and a Markdown or CSV export.
+- **Enterprise diagrams** (`diagrams.html`): every use case on the Azure, Microsoft low-code, AWS and AWS low-code stacks, rendered with
+  [archify-azure](https://github.com/akashtalole/archify-azure) and [archify-aws](https://github.com/akashtalole/archify-aws). Each diagram uses the official icons and shows a numbered request path,
+  the trust layer and the upstream / write-back enterprise systems. It also has a **Cost** tab priced from the public price list, a **Well-Architected review** tab and a draw.io export.
+  The board's use-case panel and the estimator link to the matching diagram and offer **Download spec**, **Copy agent prompt** and **Copy CLI**, so you can refine a diagram with the skill.
 - **Catalog** (`catalog.html`) and **Compare** (`compare.html`): filter by vendor, AI type, build style and MCP, or compare capability × stack and category × vendor
   (for example classical vs GenAI IDP).
 
@@ -73,6 +77,26 @@ The validator checks that every capability, product and stack reference resolves
   To make it a write-back target, list it under the use case in `CAS.downstream`.
 - **Add a framework**: append a row in `site/js/data/frameworks.js` (and a product row in its `NEW` list if it is not in the catalog yet).
 - **Tune estimates**: capability effort (`e`, `lc`) and stack fit in `stacks.js`; unit prices in `CAS.pricing`; the formulas live in `engine.js`.
+
+## Enterprise diagrams (archify)
+
+The board is the fast whiteboard; archify produces the customer-ready deliverable. `site/js/archify.js` turns a use case's bill of materials, enterprise systems and
+chosen agent framework into an archify spec. `scripts/build-archify.mjs` writes the specs and, with `--render`, renders them into `site/archify/` (git-ignored):
+
+```bash
+git clone --depth 1 https://github.com/akashtalole/archify-azure ../archify-azure
+```
+
+```bash
+git clone --depth 1 https://github.com/akashtalole/archify-aws ../archify-aws
+```
+
+```bash
+node scripts/build-archify.mjs --render --azure ../archify-azure --aws ../archify-aws
+```
+
+The first render downloads the official icon packages. The Pages workflow runs the same steps on every deploy. Google Cloud stacks are not covered yet.
+Archify's cost is a list-price estimate for the drawn services only, and its review is advisory: it reads the drawing, not deployed configuration.
 
 ## Publish
 

@@ -14,7 +14,7 @@
   }
   theme();
 
-  var NAV = [["index.html", "Domains"], ["board.html", "Board"], ["estimate.html", "Estimator"], ["catalog.html", "Catalog"], ["systems.html", "Systems"], ["frameworks.html", "Frameworks"], ["compare.html", "Compare"]];
+  var NAV = [["index.html", "Domains"], ["board.html", "Board"], ["estimate.html", "Estimator"], ["catalog.html", "Catalog"], ["systems.html", "Systems"], ["frameworks.html", "Frameworks"], ["diagrams.html", "Diagrams"], ["compare.html", "Compare"]];
   function header(active, extra) {
     var h = document.getElementById("top");
     h.className = "bar";
@@ -120,9 +120,41 @@
     d.querySelectorAll("a[data-pid]").forEach(function (a) { a.onclick = function (e) { e.preventDefault(); productDialog(a.dataset.pid); }; });
     if (!d.open) d.showModal();
   }
+  /* "Enterprise diagram" section (archify-azure / archify-aws) for one use case on one stack; fills el asynchronously. */
+  function archifySection(el, d, u, sid, o) {
+    var A = CAS.archify, st = CAS.stacks[sid];
+    if (!el) return;
+    if (!A || !A.supported(sid)) {
+      el.innerHTML = '<div class="sec"><h3>Enterprise diagram</h3><p class="muted" style="font-size:12.5px">Enterprise diagrams are generated with ' +
+        '<a href="' + A.tools.azure.repo + '" target="_blank" rel="noopener">archify-azure</a> and <a href="' + A.tools.aws.repo + '" target="_blank" rel="noopener">archify-aws</a>. ' +
+        "Switch to an Azure, Microsoft low-code, AWS or AWS low-code stack to get one.</p></div>";
+      return;
+    }
+    var T = A.tool(sid);
+    el.innerHTML = '<div class="sec"><h3>Enterprise diagram · ' + esc(T.name) + '</h3><p class="muted" style="font-size:12.5px">Loading…</p></div>';
+    A.manifest().then(function (m) {
+      var e = A.entry(m, sid, u.id), custom = o && o.fw;
+      var h = '<div class="sec"><h3>Enterprise diagram · <a href="' + esc(T.repo) + '" target="_blank" rel="noopener">' + esc(T.name) + "</a></h3>" +
+        '<p style="font-size:12.5px;margin-top:0">Presentation-grade architecture with the official ' + (T.name === "archify-aws" ? "AWS" : "Azure") +
+        " icons, a numbered request path, the trust layer and the enterprise systems, plus a <b>Cost</b> tab (public price list), a <b>Well-Architected review</b> tab and an editable draw.io file.</p>";
+      if (e) {
+        h += '<p style="font-size:12.5px">' + (e.cost ? "<b>Price-list estimate:</b> " + CAS.engine.money(e.cost.usd) + "/mo <span class=\"muted\">(" + esc(e.cost.confidence) + ", covers the drawn services only)</span><br>" : "") +
+          (e.review ? "<b>Well-Architected:</b> " + esc(A.findingsText(e.review)) + ' <span class="muted">(' + e.review.evidenced + " of " + e.review.total + " practices evidenced)</span><br>" : "") +
+          '<span class="muted">' + e.nodes + " services · " + e.edges + " connections" + (custom ? " · pre-rendered with the cloud-native SDK" : "") + "</span></p>" +
+          '<p><a class="btn primary" href="' + esc(e.html) + '" target="_blank" rel="noopener">Open diagram ↗</a> <a class="btn" href="' + esc(e.html) + '?tab=cost" target="_blank" rel="noopener">Cost</a> ' +
+          '<a class="btn" href="' + esc(e.html) + '?tab=wa" target="_blank" rel="noopener">Review</a> <a class="btn" href="' + esc(e.drawio) + '" download>draw.io</a></p>';
+      } else h += '<p class="muted" style="font-size:12.5px">Not pre-rendered in this build. Download the spec and run ' + esc(T.name) + " locally, or hand the prompt to an agent with the skill installed.</p>";
+      h += '<p><button class="btn" data-arch="spec">Download spec' + (custom ? " (with " + esc(CAS.products[o.fw].name) + ")" : "") + '</button> <button class="btn" data-arch="prompt">Copy agent prompt</button> <button class="btn" data-arch="cli">Copy CLI</button>' +
+        ' <a class="btn" href="diagrams.html?stack=' + sid + "&domain=" + d.slug + '">All diagrams</a></p></div>';
+      el.innerHTML = h;
+      el.querySelector('[data-arch="spec"]').onclick = function () { download(u.id + "." + sid + ".spec.json", A.json(d, u, sid, o), "application/json"); };
+      el.querySelector('[data-arch="prompt"]').onclick = function () { copy(A.prompt(d, u, sid, o), "Agent prompt copied (includes the spec)"); };
+      el.querySelector('[data-arch="cli"]').onclick = function () { copy(A.commands(u, sid), "CLI commands copied"); };
+    });
+  }
   function fitClass(f) { return f.score >= 88 ? "s" : f.score >= 70 ? "g" : "x"; }
 
   CAS.ui = { esc: esc, $: $, theme: theme, header: header, params: params, setParams: setParams, toast: toast, download: download,
              copy: copy, seg: seg, vendorPill: vendorPill, aiPill: aiPill, codePills: codePills, productHtml: productHtml,
-             productDialog: productDialog, fitClass: fitClass, systemHtml: systemHtml, frameworkHtml: frameworkHtml };
+             productDialog: productDialog, fitClass: fitClass, systemHtml: systemHtml, frameworkHtml: frameworkHtml, archifySection: archifySection };
 })();

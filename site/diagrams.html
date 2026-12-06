@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Enterprise diagrams (archify) · CloudAI Stack Selector</title>
+<meta name="description" content="Enterprise-grade architecture diagrams for every use case on Azure, Microsoft low-code, AWS and AWS low-code, generated with archify-azure and archify-aws: official icons, price-list cost and Well-Architected review.">
+<link rel="stylesheet" href="css/app.css">
+<style>
+  .dg { display: grid; grid-template-columns: minmax(300px, 400px) 1fr; gap: 14px; align-items: start; }
+  .dg-list { max-height: calc(100vh - 260px); overflow: auto; display: grid; gap: 8px; padding-right: 4px; }
+  .dcard { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; cursor: pointer; }
+  .dcard.on { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent); }
+  .dcard b { display: block; font-size: 13.5px; } .dcard small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .dg-view { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; position: sticky; top: 64px; }
+  .dg-view iframe { width: 100%; height: calc(100vh - 250px); min-height: 480px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+  @media (max-width: 900px) { .dg { grid-template-columns: 1fr; } .dg-view { position: static; } }
+</style>
+</head>
+<body>
+<header id="top"></header>
+<div class="wrap" style="max-width:1600px">
+  <h1>Enterprise diagrams</h1>
+  <p class="lead">The board is the quick whiteboard for discovery. When you need a customer-ready architecture, use these diagrams, generated for every use case with
+    <a href="https://github.com/akashtalole/archify-azure" target="_blank" rel="noopener">archify-azure</a> and
+    <a href="https://github.com/akashtalole/archify-aws" target="_blank" rel="noopener">archify-aws</a>. Each one has the official icons, a numbered request path,
+    the trust layer, upstream and write-back enterprise systems, a <b>Cost</b> tab priced from the public price list, a <b>Well-Architected review</b> tab, and an editable draw.io export.</p>
+  <div class="filters">
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+      <div class="seg" id="seg-stack" role="group" aria-label="Stack"></div>
+      <label class="ctl">Domain <select id="sel-domain"><option value="">All domains</option></select></label>
+      <input id="q" type="search" placeholder="Search use cases or systems…" style="width:min(320px,100%)" aria-label="Search">
+      <span class="muted" id="count"></span>
+    </div>
+  </div>
+  <div id="notice"></div>
+  <div class="dg">
+    <div class="dg-list" id="list" aria-label="Use cases"></div>
+    <div class="dg-view" id="view"></div>
+  </div>
+  <details class="panel" style="margin-top:14px"><summary><b>Generate or refine diagrams yourself</b></summary>
+    <ol style="font-size:13.5px">
+      <li>On the board or in the estimator, choose a use case on an Azure or AWS stack. Under <b>Enterprise diagram</b>, click <b>Download spec</b>. Choosing an agent framework first puts that framework into the spec.</li>
+      <li>Render it: <code>git clone https://github.com/akashtalole/archify-azure &amp;&amp; cd archify-azure &amp;&amp; node bin/archify-azure.mjs finalize ../&lt;use-case&gt;.azure.spec.json</code>
+        (use <code>archify-aws</code> for AWS). This gives you HTML with Diagram, Cost and Well-Architected tabs, plus SVG, PNG and draw.io files.</li>
+      <li>Or install the skill in your coding agent (<code>npx skills add akashtalole/archify-azure</code> / <code>archify-aws</code>) and paste <b>Copy agent prompt</b>.
+        The agent refines the layout, adds realistic usage per service for a sharper cost estimate, and draws a sequence diagram of one request.</li>
+      <li>Rebuild every diagram: <code>node scripts/build-archify.mjs --render --azure ../archify-azure --aws ../archify-aws</code>. GitHub Pages runs this on every deploy.</li>
+    </ol>
+    <p class="muted" style="font-size:12.5px">The cost tab is an indicative list-price estimate for the services drawn, so it can differ from the estimator, which also covers licences, seats and dev/test.
+      The review is advisory: it is inferred from the drawing, not from deployed configuration. Google Cloud stacks are not covered yet.</p>
+  </details>
+</div>
+<script src="js/data/products.js"></script>
+<script src="js/data/stacks.js"></script>
+<script src="js/data/systems.js"></script>
+<script src="js/data/frameworks.js"></script>
+<script src="js/data/domains.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/archify.js"></script>
+<script src="js/common.js"></script>
+<script>
+(function () {
+  var CAS = window.CAS, E = CAS.engine, A = CAS.archify, ui = CAS.ui, esc = ui.esc, $ = ui.$;
+  ui.header("diagrams.html");
+  var STACKS = ["azure", "mslc", "aws", "awslc"], q = ui.params();
+  var st = { stack: STACKS.indexOf(q.get("stack")) >= 0 ? q.get("stack") : "azure", domain: q.get("domain") || "", uc: q.get("uc") || "", q: q.get("q") || "" }, M = null;
+  $("#seg-stack").innerHTML = STACKS.map(function (s) { return '<button data-v="' + s + '">' + esc(CAS.stacks[s].name) + "</button>"; }).join("");
+  $("#sel-domain").innerHTML += CAS.domains.map(function (d) { return '<option value="' + d.slug + '">' + esc(d.name) + "</option>"; }).join("");
+  $("#sel-domain").value = st.domain; $("#q").value = st.q;
+  function items() {
+    var qq = st.q.toLowerCase(), out = [];
+    CAS.domains.forEach(function (d) { if (st.domain && d.slug !== st.domain) return;
+      d.ucs.forEach(function (u) { if (!qq || (u.title + " " + d.name + " " + u.sources.join(" ")).toLowerCase().indexOf(qq) >= 0) out.push({ d: d, u: u }); }); });
+    return out;
+  }
+  function draw() {
+    ui.seg($("#seg-stack"), st.stack, function (v) { st.stack = v; draw(); });
+    var list = items();
+    if (!list.some(function (x) { return x.u.id === st.uc; })) st.uc = list.length ? list[0].u.id : "";
+    $("#count").textContent = list.length + " use cases";
+    $("#notice").innerHTML = M ? "" : '<p class="panel" style="font-size:13px">No pre-rendered diagrams in this build (they are generated when GitHub Pages deploys). You can still download each spec or copy the agent prompt, and render it locally with the commands below.</p>';
+    $("#list").innerHTML = list.map(function (x) {
+      var e = A.entry(M, st.stack, x.u.id);
+      return '<div class="dcard' + (x.u.id === st.uc ? " on" : "") + '" data-uc="' + x.u.id + '" tabindex="0" role="button"><b>' + esc(x.u.title) + "</b><small>" + esc(x.d.name) +
+        (e ? " · " + (e.cost ? E.money(e.cost.usd) + "/mo list price" : "") + (e.review ? " · WA: " + esc(A.findingsText(e.review)) : "") : "") + "</small></div>";
+    }).join("") || '<p class="muted">No match.</p>';
+    var sel = list.filter(function (x) { return x.u.id === st.uc; })[0];
+    if (sel) {
+      var e = A.entry(M, st.stack, sel.u.id);
+      $("#view").innerHTML = '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px"><b style="font-size:15px;margin-right:auto">' + esc(sel.u.title) + " · " + esc(CAS.stacks[st.stack].name) + "</b>" +
+        (e ? '<a class="btn primary" href="' + esc(e.html) + '" target="_blank" rel="noopener">Open full screen ↗</a><a class="btn" href="' + esc(e.drawio) + '" download>draw.io</a>' : "") +
+        '<a class="btn" href="board.html?domain=' + sel.d.slug + "&uc=" + sel.u.id + "&cloud=" + CAS.stacks[st.stack].cloud + (CAS.stacks[st.stack].mode === "low" ? "&mode=low" : "") + '">Board</a>' +
+        '<a class="btn" href="estimate.html?uc=' + sel.u.id + "&stack=" + st.stack + '">Estimate</a></div>' +
+        (e ? '<iframe src="' + esc(e.html) + '" title="' + esc(sel.u.title) + ' enterprise diagram" loading="lazy"></iframe>' : "") + '<div id="arch"></div>';
+      ui.archifySection($("#arch"), sel.d, sel.u, st.stack, {});
+    } else $("#view").innerHTML = "";
+    ui.setParams({ stack: st.stack, domain: st.domain, uc: st.uc, q: st.q }, { stack: "azure" });
+  }
+  $("#list").onclick = function (e) { var c = e.target.closest(".dcard"); if (c) { st.uc = c.dataset.uc; draw(); } };
+  $("#list").onkeydown = function (e) { var c = e.target.closest(".dcard"); if (c && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); st.uc = c.dataset.uc; draw(); } };
+  $("#sel-domain").onchange = function () { st.domain = this.value; draw(); };
+  $("#q").oninput = function () { st.q = this.value; draw(); };
+  A.manifest().then(function (m) { M = m && m.diagrams ? m : null; draw(); });
+})();
+</script>
+</body>
+</html>

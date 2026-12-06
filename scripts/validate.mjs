@@ -6,7 +6,7 @@ import vm from "node:vm";
 const root = new URL("../site/js/", import.meta.url);
 const ctx = { window: {} };
 vm.createContext(ctx);
-for (const f of ["data/products.js", "data/stacks.js", "data/systems.js", "data/frameworks.js", "data/domains.js", "engine.js"]) {
+for (const f of ["data/products.js", "data/stacks.js", "data/systems.js", "data/frameworks.js", "data/domains.js", "engine.js", "archify.js"]) {
   vm.runInContext(readFileSync(new URL(f, root), "utf8"), ctx, { filename: f });
 }
 const CAS = ctx.window.CAS;
@@ -64,6 +64,16 @@ for (const id of CAS.fwOrder) {
   if (!P[id]) errors.push(`framework ${id}: no product`);
   if (!CAS.fwTypes[f.type]) errors.push(`framework ${id}: unknown type ${f.type}`);
   if (!(f.ef > 0.3 && f.ef < 2)) errors.push(`framework ${id}: effort factor out of range`);
+}
+// archify specs: every use case on every supported stack yields a well-formed spec
+for (const sid of CAS.stackOrder.filter((s) => CAS.archify.supported(s))) {
+  for (const d of CAS.domains) for (const u of d.ucs) {
+    const sp = CAS.archify.spec(d, u, sid, {}), ids = new Set();
+    (function walk(n) { if (n.id) { if (ids.has(n.id)) errors.push(`archify ${sid}/${u.id}: duplicate id ${n.id}`); ids.add(n.id); }
+      if (n.id && !n.children && !n.icon) errors.push(`archify ${sid}/${u.id}: node ${n.id} has no icon`);
+      (n.children || []).forEach(walk); })(sp.root);
+    for (const e of sp.edges) if (!ids.has(e.from) || !ids.has(e.to)) errors.push(`archify ${sid}/${u.id}: edge ${e.from}→${e.to} has a missing end`);
+  }
 }
 for (const p of Object.values(P)) {
   if (!/^https:\/\//.test(p.url)) errors.push(`product ${p.id}: url must be https`);

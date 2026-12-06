@@ -104,6 +104,7 @@
       '<p style="font-size:12.5px"><b>Quickstarts:</b> ' + S.start.map(function (x) { return '<a href="' + esc(x[1]) + '" target="_blank" rel="noopener">' + esc(x[0]) + "</a>"; }).join(" · ") + "</p>";
     $("#integ").innerHTML = integTable(e.sys, st.stack, e.phases);
     document.querySelectorAll("#bom a[data-pid], #integ a[data-pid]").forEach(function (a) { a.onclick = function (ev) { ev.preventDefault(); ui.productDialog(a.dataset.pid); }; });
+    ui.archifySection($("#arch"), d, u, st.stack, o);
     $("#btn-board").href = "board.html?domain=" + d.slug + "&uc=" + u.id + "&cloud=" + S.cloud + (S.mode === "low" ? "&mode=low" : "");
     $("#btn-md").onclick = function () { ui.copy(E.brief(d, u, st.stack, o), "Brief copied as Markdown"); };
     $("#btn-csv").onclick = function () {
