@@ -19,22 +19,26 @@
 </div>
 <script src="js/data/products.js"></script>
 <script src="js/data/stacks.js"></script>
+<script src="js/data/systems.js"></script>
+<script src="js/data/frameworks.js"></script>
 <script src="js/data/domains.js"></script>
 <script src="js/engine.js"></script>
+<script src="js/archify.js"></script>
 <script src="js/common.js"></script>
 <script>
 (function () {
   var CAS = window.CAS, ui = CAS.ui, esc = ui.esc, $ = ui.$;
   ui.header("compare.html");
   var q = ui.params(), tab = q.get("tab") || "stack", group = q.get("g") || "";
-  var VENDORS = [["Microsoft", ["AZ", "M365", "PP", "D365"]], ["AWS", ["AWS"]], ["Google Cloud", ["GCP"]], ["Developer tools", ["DEV"]], ["Independent & open", ["IND"]]];
+  var VENDORS = [["Microsoft", ["AZ", "M365", "PP", "D365"]], ["AWS", ["AWS"]], ["Google Cloud", ["GCP"]], ["Developer tools", ["DEV"]], ["Independent & open", ["IND"]], ["Enterprise systems", ["SYS"]]];
+  var SYS_CATS = []; Object.keys(CAS.systems).forEach(function (k) { var c = CAS.products[k].cat; if (SYS_CATS.indexOf(c) < 0) SYS_CATS.push(c); }); SYS_CATS.sort();
   var GROUPS = {
     stack: [["All", null], ["Integrate & data", ["int", "dat"]], ["AI services & IDP", ["ai"]], ["Agents", ["ag"]], ["Channels", ["ch"]], ["Trust layer", ["gov"]], ["Build toolchain", ["dev"]]],
-    vendor: [["All", null], ["IDP", ["IDP – classical", "IDP – GenAI"]], ["Agents", ["Agent platform", "Agent SDK / framework", "Low-code agent builder", "Prebuilt business agents", "Business copilot / assistant"]],
+    vendor: [["All", null], ["IDP", ["IDP – classical", "IDP – GenAI"]], ["Agents", ["Agent platform", "Agent SDK / framework", "Low-code agent builder", "Prebuilt business agents", "Business copilot / assistant", "Agent memory", "Durable workflow engine"]],
       ["Gateways, MCP & control", ["AI gateway", "MCP servers & gateways", "Agent control plane & identity", "Protocols & standards"]], ["Agentic IDEs", ["Agentic IDE / coding agent", "App builder (low-code)"]],
       ["AI services", ["Foundation models", "Language & NLP", "Speech & voice", "Vision & video", "Predictive ML / MLOps", "Knowledge & vector search", "Conversational analytics"]],
       ["Data & integration", ["Data platform", "Operational database", "Integration & ingestion", "Streaming & events", "Workflow & automation", "RPA & computer use"]],
-      ["Business apps", ["CRM", "ERP", "Contact center", "BI & analytics", "Channel", "Industry solution"]],
+      ["Business apps", ["CRM", "ERP", "Contact center", "BI & analytics", "Channel", "Industry solution"]], ["Enterprise systems", SYS_CATS],
       ["Trust & security", ["Safety & guardrails", "Observability & evals", "Data governance & security", "Identity & access", "Security AI"]]]
   };
   function plink(pid) { var p = CAS.products[pid]; return '<span class="pill" data-pid="' + pid + '" style="border-left:3px solid ' + CAS.platforms[p.pf].color + '">' + esc(p.name) + "</span>"; }

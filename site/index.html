@@ -13,12 +13,13 @@
   <h1>Pick a domain, trace a use case, size the build</h1>
   <p class="lead">An all-in-one explorer for AI forward-deployed engineers. Every use case is mapped to six implementation stacks
     (Azure, AWS and Google Cloud, each pro-code and low-code, including Microsoft 365, Power Platform, Dynamics 365, Business Central and Agent 365),
-    with the AI and non-AI services, IDP (classical and GenAI), MCP and AI-gateway layer, agentic IDEs, and an indicative estimate of
+    with the AI and non-AI services, IDP (classical and GenAI), MCP and AI-gateway layer, agentic IDEs, open-source and cloud-native agent frameworks,
+    the upstream and downstream enterprise systems it integrates with (Salesforce, SAP, Siemens Teamcenter, Epic, Guidewire, Snowflake, Databricks…), and an indicative estimate of
     PoC → MVP → production effort, timeline and monthly run cost.</p>
   <div class="kpi" id="stats" style="margin:14px 0 6px"></div>
   <div class="filters">
     <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
-      <input id="q" type="search" placeholder="Search domains and use cases (e.g. claims, BOM, invoice, voice)…" style="width:min(460px,100%)" aria-label="Search">
+      <input id="q" type="search" placeholder="Search domains, use cases and systems (e.g. claims, Teamcenter, SAP, voice)…" style="width:min(460px,100%)" aria-label="Search">
       <span class="ctl">Open boards on</span>
       <div class="seg" id="seg-stack" role="group" aria-label="Default stack"></div>
     </div>
@@ -32,8 +33,11 @@
 </div>
 <script src="js/data/products.js"></script>
 <script src="js/data/stacks.js"></script>
+<script src="js/data/systems.js"></script>
+<script src="js/data/frameworks.js"></script>
 <script src="js/data/domains.js"></script>
 <script src="js/engine.js"></script>
+<script src="js/archify.js"></script>
 <script src="js/common.js"></script>
 <script>
 (function () {
@@ -42,7 +46,7 @@
   var stack = localStorage.getItem("cas-stack") || "azure", pat = "";
   var G = ["int", "dat", "ai", "ag", "ch"], C = { int: "#0f9d8a", dat: "#0284c7", ai: "#2563eb", ag: "#7c3aed", ch: "#ea7a0c" };
   var nUc = CAS.domains.reduce(function (a, d) { return a + d.ucs.length; }, 0);
-  document.getElementById("stats").innerHTML = [[CAS.domains.length, "domains"], [nUc, "use cases"], [Object.keys(CAS.products).length, "products & services"], [6, "implementation stacks"]]
+  document.getElementById("stats").innerHTML = [[CAS.domains.length, "domains"], [nUc, "use cases"], [Object.keys(CAS.products).length - Object.keys(CAS.systems).length, "products & services"], [Object.keys(CAS.systems).length, "enterprise systems"], [CAS.fwOrder.length, "agent frameworks"], [6, "implementation stacks"]]
     .map(function (s) { return "<div><b>" + s[0] + "</b><span>" + s[1] + "</span></div>"; }).join("");
   var segEl = document.getElementById("seg-stack");
   segEl.innerHTML = CAS.stackOrder.map(function (s) { return '<button data-v="' + s + '">' + esc(CAS.stacks[s].short) + "</button>"; }).join("");

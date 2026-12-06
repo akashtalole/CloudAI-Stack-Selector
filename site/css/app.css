@@ -127,3 +127,7 @@ dialog::backdrop { background: rgba(10, 16, 25, .45); }
   .bar, #panel, .noprint { display: none !important; }
   #stage-wrap { padding: 0; }
 }
+/* compact matrices (systems, frameworks) */
+.matrix.compact td { min-width: 0; vertical-align: top; }
+.matrix.compact td:first-child { min-width: 190px; }
+.matrix.compact td.wide { min-width: 220px; }

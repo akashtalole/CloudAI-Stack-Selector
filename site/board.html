@@ -25,12 +25,14 @@
   <div class="opt"><span>Shape</span><div class="seg" data-key="shape"><button data-v="lanes">Lanes →</button><button data-v="stack">Stack ↓</button></div></div>
   <div class="opt"><span>Data flows</span><div class="seg" data-key="flow"><button data-v="on">Animated</button><button data-v="off">Static</button></div></div>
   <div class="opt"><span>Details</span><div class="seg" data-key="dock"><button data-v="overlay">Overlay</button><button data-v="docked">Docked</button></div></div>
+  <div class="opt"><span>Agent framework</span><select id="sel-fw" aria-label="Agent framework (pro-code stacks)"></select></div>
   <div class="opt"><span>Model tier</span><div class="seg" data-key="tier"><button data-v="eco">Economy</button><button data-v="std">Standard</button><button data-v="prem">Premium</button></div></div>
 </div>
 <div class="menu" id="exports" hidden style="top:100px">
   <button class="btn block" data-export="svg">SVG (vector)</button>
   <button class="btn block" data-export="png">PNG (2×)</button>
   <button class="btn block" data-export="drawio">draw.io (.drawio)</button>
+  <button class="btn block" data-export="archify">Archify spec (enterprise diagram, Azure / AWS)</button>
   <button class="btn block" data-export="json">JSON (board + bill of materials)</button>
   <button class="btn block" data-export="md">Markdown brief (selected use case)</button>
   <button class="btn block" data-export="print">Print / PDF</button>
@@ -49,8 +51,11 @@
 </main>
 <script src="js/data/products.js"></script>
 <script src="js/data/stacks.js"></script>
+<script src="js/data/systems.js"></script>
+<script src="js/data/frameworks.js"></script>
 <script src="js/data/domains.js"></script>
 <script src="js/engine.js"></script>
+<script src="js/archify.js"></script>
 <script src="js/common.js"></script>
 <script src="js/board.js"></script>
 </body>

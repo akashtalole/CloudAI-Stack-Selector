@@ -7,7 +7,7 @@
   var first = CAS.domains[0].ucs[0].id;
   var st = {
     uc: q.get("uc") || first, stack: q.get("stack") || localStorage.getItem("cas-stack") || "azure", tier: q.get("tier") || def.tier,
-    rate: +q.get("rate") || def.rate, hourly: +q.get("hourly") || def.hourly, adopt: +q.get("adopt") || def.adoption, seats: q.get("seats") || def.seats,
+    rate: +q.get("rate") || def.rate, hourly: +q.get("hourly") || def.hourly, adopt: +q.get("adopt") || def.adoption, seats: q.get("seats") || def.seats, fw: q.get("fw") || "",
     u: q.get("u"), x: q.get("x"), pg: q.get("pg"), vm: q.get("vm")
   };
   if (!E.findUc(st.uc)) st.uc = first;
@@ -21,6 +21,12 @@
   selUc.onchange = function () { st.uc = selUc.value; st.u = st.x = st.pg = st.vm = null; load(); };
   selStack.onchange = function () { st.stack = selStack.value; localStorage.setItem("cas-stack", st.stack); draw(); };
   $("#sel-seats").onchange = function () { st.seats = this.value; draw(); };
+  var selFw = $("#sel-fw");
+  if (CAS.fwChoices.indexOf(st.fw) < 0) st.fw = "";
+  selFw.innerHTML = '<option value="">Cloud-native SDK (default)</option>' + ["native", "oss"].map(function (ty) {
+    return '<optgroup label="' + esc(CAS.fwTypes[ty]) + '">' + CAS.fwChoices.filter(function (id) { return CAS.frameworks[id].type === ty; }).map(function (id) {
+      return '<option value="' + id + '">' + esc(CAS.products[id].name) + "</option>"; }).join("") + "</optgroup>"; }).join("");
+  selFw.onchange = function () { st.fw = selFw.value; draw(); };
   $("#btn-reset").onclick = function () { st.u = st.x = st.pg = st.vm = null; st.rate = def.rate; st.hourly = def.hourly; st.adopt = def.adoption; load(); };
 
   var fmt = { u: num, x: num, pg: num, vm: num, rate: function (v) { return "$" + v; }, hourly: function (v) { return "$" + v; }, adopt: function (v) { return Math.round(v * 100) + "%"; } };
@@ -37,7 +43,7 @@
     selUc.value = st.uc; $("#sel-seats").value = st.seats;
     draw();
   }
-  function opts() { return { rate: st.rate, hourly: st.hourly, adoption: st.adopt, tier: st.tier, seats: st.seats, vol: { u: st.u, x: st.x, pg: st.pg, vm: st.vm } }; }
+  function opts() { return { rate: st.rate, hourly: st.hourly, adoption: st.adopt, tier: st.tier, seats: st.seats, fw: st.fw, vol: { u: st.u, x: st.x, pg: st.pg, vm: st.vm } }; }
 
   function gantt(e) {
     var W = 860, rowH = 30, L = 150, total = e.totalWeeks, scale = (W - L - 20) / Math.max(total, 1), s = "", x = L;
@@ -57,11 +63,11 @@
 
   function draw() {
     var f = E.findUc(st.uc), d = f.d, u = f.u, o = opts(), e = E.estimate(u, st.stack, o), S = CAS.stacks[st.stack];
-    selStack.value = st.stack;
+    selStack.value = st.stack; selFw.value = st.fw; selFw.disabled = S.mode === "low";
     ui.seg($("#seg-tier"), st.tier, function (v) { st.tier = v; draw(); });
-    ui.setParams({ uc: st.uc, stack: st.stack, tier: st.tier, rate: st.rate, hourly: st.hourly, adopt: st.adopt, seats: st.seats,
+    ui.setParams({ uc: st.uc, stack: st.stack, tier: st.tier, rate: st.rate, hourly: st.hourly, adopt: st.adopt, seats: st.seats, fw: st.fw,
                    u: st.u !== u.vol.u ? st.u : "", x: st.x !== u.vol.x ? st.x : "", pg: st.pg !== u.vol.pg ? st.pg : "", vm: st.vm !== u.vol.vm ? st.vm : "" },
-                 { tier: def.tier, rate: def.rate, hourly: def.hourly, adopt: def.adoption, seats: def.seats });
+                 { tier: def.tier, rate: def.rate, hourly: def.hourly, adopt: def.adoption, seats: def.seats, fw: "" });
     document.title = u.title + " · estimate · CloudAI Stack Selector";
     $("#title").textContent = u.title;
     $("#sub").innerHTML = esc(d.name) + " · " + esc(S.name) + " (" + esc(S.tag) + ") · " + esc(CAS.autonomy[u.aut]) + " · " + esc(E.patterns(u).join(", ")) +
@@ -89,13 +95,16 @@
         '<td class="num">' + (a.e.roi.payback ? a.e.roi.payback.toFixed(1) + " mo" : "n/a") + '</td><td class="num fit ' + ui.fitClass(a.e.fit) + '">' + a.e.fit.score + "</td></tr>"; }).join("") + "</tbody></table>";
     document.querySelectorAll("#cmp tr[data-s]").forEach(function (tr) { tr.onclick = function () { st.stack = tr.dataset.s; draw(); }; });
     // BOM
-    var b = E.bom(u, st.stack);
+    var b = E.bom(u, st.stack, o);
     $("#bom").innerHTML = "<table><thead><tr><th>Layer</th><th>Products</th></tr></thead><tbody>" + b.order.map(function (k) {
       var l = CAS.lanes.concat(CAS.bands).filter(function (x) { return x.key === k; })[0];
       return "<tr><td><b>" + esc(l.name.split(":")[0]) + "</b></td><td>" + b.lanes[k].list.map(function (t) {
-        return '<a href="#" data-pid="' + t.p.id + '">' + esc(t.p.name) + '</a> <span class="muted" style="font-size:11.5px">(' + esc(t.caps.map(function (c) { return c === "industry" ? "industry add-on" : CAS.caps[c].name; }).join(", ")) + ")</span>"; }).join("<br>") + "</td></tr>"; }).join("") + "</tbody></table>" +
+        return '<a href="#" data-pid="' + t.p.id + '">' + esc(t.p.name) + '</a> <span class="muted" style="font-size:11.5px">(' + esc(t.caps.map(function (c) { return c === "industry" ? "industry add-on" : c === "writeback" ? "write-back target" : CAS.caps[c].name; }).join(", ")) + ")</span>"; }).join("<br>") + "</td></tr>"; }).join("") + "</tbody></table>" +
+      (b.fw ? '<p style="font-size:12.5px"><b>Agent framework:</b> ' + esc(CAS.products[b.fw.id].name) + " replaces the native SDK; agent-lane effort ×" + b.fw.ef.toFixed(2) + ".</p>" : "") +
       '<p style="font-size:12.5px"><b>Quickstarts:</b> ' + S.start.map(function (x) { return '<a href="' + esc(x[1]) + '" target="_blank" rel="noopener">' + esc(x[0]) + "</a>"; }).join(" · ") + "</p>";
-    document.querySelectorAll("#bom a[data-pid]").forEach(function (a) { a.onclick = function (ev) { ev.preventDefault(); ui.productDialog(a.dataset.pid); }; });
+    $("#integ").innerHTML = integTable(e.sys, st.stack, e.phases);
+    document.querySelectorAll("#bom a[data-pid], #integ a[data-pid]").forEach(function (a) { a.onclick = function (ev) { ev.preventDefault(); ui.productDialog(a.dataset.pid); }; });
+    ui.archifySection($("#arch"), d, u, st.stack, o);
     $("#btn-board").href = "board.html?domain=" + d.slug + "&uc=" + u.id + "&cloud=" + S.cloud + (S.mode === "low" ? "&mode=low" : "");
     $("#btn-md").onclick = function () { ui.copy(E.brief(d, u, st.stack, o), "Brief copied as Markdown"); };
     $("#btn-csv").onclick = function () {
@@ -105,6 +114,19 @@
       all.forEach(function (a) { rows.push(["compare", CAS.stacks[a.s].name, a.e.totalWeeks, "", "", Math.round(a.e.buildCost), Math.round(a.e.run.total), "fit " + a.e.fit.score]); });
       ui.download(u.id + "-" + st.stack + ".csv", rows.map(function (r) { return r.map(function (c) { return '"' + String(c).replace(/"/g, '""') + '"'; }).join(","); }).join("\n"), "text/csv");
     };
+  }
+  function integTable(y, sid, phases) {
+    var rows = [], upIds = y.up.map(function (sl) { return sl.ids[0]; });
+    y.up.forEach(function (sl) { rows.push([sl.ids[0], "Source: " + sl.text.split(" (")[0] + (y.down.indexOf(sl.ids[0]) >= 0 ? " + write-back" : ""), sl.ids.slice(1)]); });
+    y.down.forEach(function (id) { if (upIds.indexOf(id) < 0) rows.push([id, "Write-back", []]); });
+    if (!rows.length) return '<p class="muted">No named enterprise systems for this use case.' + (y.unmatched.length ? " Sources: " + esc(y.unmatched.join(" · ")) : "") + "</p>";
+    return "<table><thead><tr><th>System</th><th>Role</th><th>Connector on " + esc(CAS.stacks[sid].short) + '</th><th class="num">MCP</th><th class="num">A2A</th></tr></thead><tbody>' + rows.map(function (r) {
+      var g = E.integ(r[0], sid);
+      return '<tr><td><a href="#" data-pid="' + r[0] + '">' + esc(CAS.systems[r[0]].name) + "</a>" + (r[2].length ? '<br><span class="muted" style="font-size:11.5px">or ' + esc(r[2].map(function (x) { return CAS.systems[x].name.split(" (")[0]; }).join(", ")) + "</span>" : "") +
+        "</td><td>" + esc(r[1]) + '</td><td style="font-size:12px">' + (g.native ? "<b>Native</b> · " : "<b>Custom</b> · ") + esc(g.how) + '</td><td class="num">' + ["—", "○", "●"][g.mcp] + '</td><td class="num">' + (g.a2a ? "●" : "—") + "</td></tr>"; }).join("") +
+      "</tbody></table>" + '<p class="muted" style="font-size:12.5px">Integration effort included above: ' + phases.map(function (p) { return p.name + " ≈" + Math.round(p.sysDays) + "d"; }).join(" · ") +
+      ". Per system per phase: native connector 0.5 / 2 / 4 days, custom API 1.5 / 5 / 10 days; ×0.8 with a vendor MCP server, ×1.3 for write-back." +
+      (y.unmatched.length ? "<br>Other sources: " + esc(y.unmatched.join(" · ")) : "") + "</p>";
   }
   $("#btn-print").onclick = function () { window.print(); };
   $("#btn-link").onclick = function () { ui.copy(location.href, "Link copied"); };

@@ -234,9 +234,6 @@
   ["uipath","IND","RPA & computer use","UiPath (Agentic Automation, IXP)","H","NL",3,"GA","Platform subscriptions (quote)","Enterprise RPA, agent orchestration (Maestro), IXP document & communications processing.","https://www.uipath.com/"],
   ["langfuse","IND","Observability & evals","Langfuse / Arize Phoenix","G","P",0,"GA","Open source; cloud plans","Open LLM/agent tracing, evaluation datasets and prompt management.","https://langfuse.com/"],
   ["sor-generic","IND","CRM","Your system of record via API / MCP","N","P",1,"GA","Existing licences assumed","Salesforce, SAP, ServiceNow, Workday, Dynamics 365, Epic, Guidewire, Teamcenter… reached through APIs, iPaaS or their MCP servers.","https://modelcontextprotocol.io/"],
-  ["salesforce","IND","CRM","Salesforce (Agentforce)","G","NL",3,"GA","Existing licences assumed","CRM system of record; Agentforce agents interoperate via MCP and A2A.","https://www.salesforce.com/agentforce/"],
-  ["sap","IND","ERP","SAP S/4HANA & Business AI (Joule)","H","NL",3,"GA","Existing licences assumed","ERP system of record; Joule agents, SAP BTP and MCP servers.","https://www.sap.com/products/artificial-intelligence.html"],
-  ["servicenow","IND","CRM","ServiceNow (Now Assist, AI Agents)","G","NL",3,"GA","Existing licences assumed","ITSM/CSM/HRSD system of record with AI agents and MCP/A2A support.","https://www.servicenow.com/now-platform/now-assist.html"]
   ];
 
   var PLATFORMS = {

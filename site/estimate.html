@@ -33,6 +33,8 @@
         <option value="owned">Users already licensed (exclude seats)</option>
         <option value="m365">Also buy M365 Copilot seats (Microsoft stacks)</option>
       </select>
+      <label for="sel-fw">Agent framework (pro-code stacks)</label>
+      <select id="sel-fw" style="width:100%;max-width:none"></select>
       <p style="margin-top:14px"><button class="btn" id="btn-reset">Reset to use-case defaults</button></p>
     </aside>
     <section>
@@ -44,7 +46,9 @@
       <div class="panel"><h2 style="margin-top:0">Delivery plan</h2><div id="gantt"></div><div id="phases"></div></div>
       <div class="panel"><h2 style="margin-top:0">Monthly run cost (production)</h2><div id="run"></div></div>
       <div class="panel"><h2 style="margin-top:0">Compare all six stacks</h2><div id="cmp"></div></div>
+      <div class="panel"><h2 style="margin-top:0">Upstream &amp; downstream integrations</h2><div id="integ"></div></div>
       <div class="panel"><h2 style="margin-top:0">Bill of materials</h2><div id="bom"></div></div>
+      <div class="panel" id="arch"></div>
       <div class="panel noprint">
         <button class="btn primary" id="btn-md">Copy brief (Markdown)</button>
         <button class="btn" id="btn-csv">Download CSV</button>
@@ -56,7 +60,8 @@
         <p>Each use case lists the capabilities it needs (RAG, IDP, voice, agent runtime, MCP tools, workflow, channels…). Each stack maps every capability to products.</p>
         <ul>
           <li><b>Effort</b> = Σ capability effort for the phase (pro-code person-days; low-code stacks apply a per-capability factor; weak-fit capabilities add 25% per fit point) + a phase baseline
-            (PoC 3, MVP 12, production 35 days covering security review, evaluation, CI/CD/ALM, observability, DR, change management), multiplied by integration count, data readiness, regulation and autonomy level. PoC is scoped to ≈55% (sample data, one channel).</li>
+            (PoC 3, MVP 12, production 35 days covering security review, evaluation, CI/CD/ALM, observability, DR, change management), plus integration effort per named upstream / downstream system (native connector vs custom API, vendor MCP server, write-back),
+            multiplied by integration complexity, data readiness, regulation and autonomy level. PoC is scoped to ≈55% (sample data, one channel).</li>
           <li><b>Timeline</b> = person-days ÷ (team × 5 days × 80% focus), with minimums of 1, 3 and 4 weeks.</li>
           <li><b>Run cost</b> uses indicative list prices: model tokens by tier (or Copilot Credits / seats on low-code), search, IDP per page, speech per minute, contact-centre usage, data platform tier, hosting, gateway, guardrails, observability (+7% pro / +3% low-code) and dev/test (+20% of non-licence spend). Range shown is −40% / +80%.</li>
           <li><b>Benefit</b> = interactions × minutes saved × loaded hourly cost × adoption. Payback = (MVP + production build) ÷ (benefit − run cost).</li>
@@ -68,8 +73,11 @@
 </div>
 <script src="js/data/products.js"></script>
 <script src="js/data/stacks.js"></script>
+<script src="js/data/systems.js"></script>
+<script src="js/data/frameworks.js"></script>
 <script src="js/data/domains.js"></script>
 <script src="js/engine.js"></script>
+<script src="js/archify.js"></script>
 <script src="js/common.js"></script>
 <script src="js/estimate.js"></script>
 </body>

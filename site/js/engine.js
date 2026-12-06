@@ -4,13 +4,75 @@
 (function () {
   var CAS = window.CAS;
 
-  function defaults() { return { rate: 850, hourly: 55, adoption: 0.6, tier: "std", seats: "required", vol: null }; }
+  function defaults() { return { rate: 850, hourly: 55, adoption: 0.6, tier: "std", seats: "required", vol: null, fw: "" }; }
   function has(uc, c) { return uc.caps.indexOf(c) >= 0; }
   function fitOf(s, c) { return s.fit && s.fit[c] != null ? s.fit[c] : 3; }
 
+  /* ---- Enterprise systems: upstream sources and downstream write-back targets ---- */
+  var CONN = { azure: "A", mslc: "P", aws: "W", awslc: "W", gcp: "G", gcplc: "G" };
+  var NOTE = { azure: "azure", mslc: "mslc", aws: "aws", awslc: "aws", gcp: "gcp", gcplc: "gcp" };
+  var NATIVE_HOW = { A: "Prebuilt connector (Logic Apps / Data Factory / Fabric)", P: "Power Platform connector (often premium)",
+                     W: "Prebuilt connector (AppFlow / Glue / Quick Suite)", G: "Integration Connectors / BigQuery data transfer" };
+  var CUSTOM_HOW = { azure: "Custom API in API Management, exposed to agents as MCP", mslc: "Custom connector over the vendor API",
+                     aws: "Vendor API behind AgentCore Gateway as MCP tools", awslc: "Custom action over the vendor API",
+                     gcp: "Vendor API through Apigee (API → MCP) or a custom Integration Connector", gcplc: "Custom Integration Connector / Apigee API" };
+  /* How one system connects on one stack. */
+  function integ(sysId, sid) {
+    var y = CAS.systems[sysId], native = y.conn.indexOf(CONN[sid]) >= 0;
+    var how = y.notes[NOTE[sid]] || (native ? NATIVE_HOW[CONN[sid]] : CUSTOM_HOW[sid]);
+    if (y.mcp === 2 && !y.notes[NOTE[sid]]) how += "; vendor MCP server available";
+    return { native: native, how: how, mcp: y.mcp, a2a: y.a2a };
+  }
+  function writes(uc) { return ["ch.sor", "ag.flow", "ag.tools", "ag.cu", "ag.prebuilt"].some(function (c) { return has(uc, c); }); }
+  var WRITE_CATS = ["CRM", "ERP", "ITSM / ESM", "Customer service", "Core insurance", "EHR", "PLM", "HCM", "Loan origination", "EAM / CMMS"];
+  /* Source texts resolved to systems (a slot can list alternatives, e.g. SAP / Oracle / D365), plus write-back targets. */
+  function systems(uc) {
+    if (uc._sys) return uc._sys;
+    var up = [], unmatched = [], down = (CAS.downstream && CAS.downstream[uc.id] || []).slice();
+    uc.sources.forEach(function (t) {
+      var ids = Object.keys(CAS.systems).filter(function (k) { return CAS.systems[k].dir !== "down" && CAS.systems[k].re.test(t); });
+      if (ids.length) up.push({ text: t, ids: ids }); else unmatched.push(t);
+    });
+    if (!down.length && writes(uc)) up.forEach(function (sl) {
+      var y = CAS.systems[sl.ids[0]];
+      if (y.dir === "both" && WRITE_CATS.indexOf(y.cat) >= 0 && down.indexOf(y.id) < 0) down.push(y.id);
+    });
+    return (uc._sys = { up: up, down: down, unmatched: unmatched });
+  }
+  /* Integration person-days per phase for the systems a use case touches (primary system per slot). */
+  function sysEffort(uc, sid) {
+    var y = systems(uc), seen = {}, days = [0, 0, 0];
+    function addSys(id, wb) {
+      if (seen[id]) { if (wb && !seen[id].wb) seen[id].wb = true; return; }
+      seen[id] = { wb: wb };
+    }
+    y.up.forEach(function (sl) { addSys(sl.ids[0], false); });
+    var cats = {}; // write-back targets in the same category are alternatives (e.g. Teamcenter or Windchill): count one
+    y.down.forEach(function (id) {
+      var c = CAS.systems[id].cat;
+      if (seen[id]) { seen[id].wb = true; cats[c] = 1; }
+      else if (!cats[c]) { cats[c] = 1; addSys(id, true); }
+    });
+    Object.keys(seen).forEach(function (id) {
+      var g = integ(id, sid), base = g.native ? [0.5, 2, 4] : [1.5, 5, 10];
+      var f = (g.mcp === 2 ? 0.8 : 1) * (seen[id].wb ? 1.3 : 1);
+      base.forEach(function (d, k) { days[k] += d * f; });
+    });
+    return { days: days, n: Object.keys(seen).length };
+  }
+
+  /* Agent framework swap: on pro-code stacks a chosen framework replaces the cloud's native SDK (the managed runtime stays). */
+  var NATIVE_SDK = ["maf", "strands", "adk"];
+  function fwFor(sid, o) {
+    var s = CAS.stacks[sid];
+    if (!o || !o.fw || s.mode !== "pro" || !CAS.frameworks || !CAS.frameworks[o.fw] || (CAS.fwChoices || []).indexOf(o.fw) < 0) return null;
+    var f = CAS.frameworks[o.fw];
+    return { id: o.fw, f: f, ef: f.ef * (f.home && f.home !== s.cloud ? 1.1 : 1) };
+  }
+
   /* Products used by one use case on one stack, grouped by lane. Bands (gov/dev) are always included. */
-  function bom(uc, sid) {
-    var s = CAS.stacks[sid], lanes = {}, order = [];
+  function bom(uc, sid, o) {
+    var s = CAS.stacks[sid], lanes = {}, order = [], fw = fwFor(sid, o);
     function put(lane, pid, cap) {
       if (!CAS.products[pid]) return;
       var L = lanes[lane] || (lanes[lane] = { list: [], map: {} });
@@ -20,13 +82,18 @@
     }
     uc.caps.concat(CAS.bandCaps).forEach(function (c) {
       if (c === "dev.mod" && !has(uc, "ag.code")) return;
-      (s.map[c] || []).forEach(function (pid) { put(CAS.caps[c].lane, pid, c); });
+      (s.map[c] || []).forEach(function (pid) {
+        if (fw && NATIVE_SDK.indexOf(pid) >= 0 && (c === "ag.rt" || c === "ag.multi")) pid = fw.id;
+        put(CAS.caps[c].lane, pid, c);
+      });
     });
     Object.keys(uc.xp || {}).forEach(function (lane) {
       ((uc.xp[lane] || {})[s.cloud] || []).forEach(function (pid) { put(lane, pid, "industry"); });
     });
+    var y = systems(uc);
+    y.down.forEach(function (id) { put("dn", id, "writeback"); });
     CAS.lanes.concat(CAS.bands).forEach(function (l) { if (lanes[l.key]) order.push(l.key); });
-    return { lanes: lanes, order: order };
+    return { lanes: lanes, order: order, sys: y, fw: fw };
   }
 
   function fit(uc, sid) {
@@ -45,23 +112,24 @@
   ];
 
   function effort(uc, sid, o) {
-    var s = CAS.stacks[sid], low = s.mode === "low";
+    var s = CAS.stacks[sid], low = s.mode === "low", fw = fwFor(sid, o), se = sysEffort(uc, sid);
     var base = [3, 12, 35], lcBase = [0.7, 0.85, 0.9], scope = [0.55, 1, 1], minW = [1, 3, 4];
     var aut = [1, 1, 1.1, 1.25][uc.aut] || 1;
     return PHASES.map(function (ph, k) {
       var sum = 0;
       uc.caps.forEach(function (c) {
         var cap = CAS.caps[c]; if (!cap.e) return;
-        sum += cap.e[k] * (low ? cap.lc : 1) * (1 + 0.25 * (3 - fitOf(s, c)));
+        sum += cap.e[k] * (low ? cap.lc : 1) * (1 + 0.25 * (3 - fitOf(s, c))) * (fw && cap.lane === "ag" ? fw.ef : 1);
       });
-      var integ = 1 + 0.15 * (uc.cx.i - 1), data = 1 + 0.12 * (uc.cx.d - 1);
+      sum += se.days[k] * (low ? 0.8 : 1);
+      var integ = 1 + 0.08 * (uc.cx.i - 1), data = 1 + 0.12 * (uc.cx.d - 1);
       if (k === 0) { integ = Math.sqrt(integ); data = 1 + 0.06 * (uc.cx.d - 1); }
       var reg = uc.cx.r ? [1, 1.1, 1.25][k] : 1;
       var days = (sum * scope[k] + base[k] * (low ? lcBase[k] : 1)) * integ * data * reg * (k > 0 ? aut : 1);
       days = Math.round(days);
       var team = k === 0 ? 2 : k === 1 ? (days < 60 ? 3 : days < 150 ? 4 : 5) : (days < 120 ? 4 : days < 300 ? 6 : 8);
       var weeks = Math.max(minW[k], Math.ceil(days / (team * 5 * 0.8)));
-      return { key: ph.key, name: ph.name, desc: ph.desc, days: days, team: team, weeks: weeks, cost: days * o.rate };
+      return { key: ph.key, name: ph.name, desc: ph.desc, days: days, team: team, weeks: weeks, cost: days * o.rate, sysDays: Math.round(se.days[k] * (low ? 0.8 : 1) * 10) / 10 };
     });
   }
 
@@ -189,12 +257,12 @@
   function estimate(uc, sid, o) {
     o = Object.assign(defaults(), o || {});
     var vol = Object.assign({}, uc.vol, o.vol || {});
-    var phases = effort(uc, sid, o), r = run(uc, sid, o, vol);
+    var phases = effort(uc, sid, o), r = run(uc, sid, o, vol), fw = fwFor(sid, o); // open-source frameworks add no licence cost
     var poc = phases[0];
     poc.cost += Math.max(100, r.total * 0.1) * poc.weeks / 4.33;
     var benefit = vol.x * uc.save / 60 * o.hourly * o.adoption;
     var invest = phases[1].cost + phases[2].cost, net = benefit - r.total;
-    return { stack: sid, vol: vol, phases: phases, run: r, fit: fit(uc, sid),
+    return { stack: sid, vol: vol, phases: phases, run: r, fit: fit(uc, sid), fw: fw, sys: systems(uc),
              totalWeeks: phases[0].weeks + phases[1].weeks + phases[2].weeks,
              buildCost: phases.reduce(function (a, p) { return a + p.cost; }, 0),
              roi: { benefit: benefit, net: net, payback: net > 0 ? invest / net : null } };
@@ -217,6 +285,7 @@
     CAS.domains.forEach(function (d) { d.ucs.forEach(function (u) {
       var hit = caps.some(function (x) { return u.caps.indexOf(x.cap) >= 0 || CAS.caps[x.cap].lane === "gov"; });
       Object.keys(u.xp).forEach(function (l) { Object.keys(u.xp[l]).forEach(function (cl) { if (u.xp[l][cl].indexOf(pid) >= 0) hit = true; }); });
+      if (CAS.systems && CAS.systems[pid]) { var y = systems(u); hit = y.down.indexOf(pid) >= 0 || y.up.some(function (sl) { return sl.ids.indexOf(pid) >= 0; }); }
       if (hit) ucs.push({ d: d, u: u });
     }); });
     return { caps: caps, ucs: ucs };
@@ -233,7 +302,7 @@
 
   /* Markdown brief for proposals and hand-offs. */
   function brief(d, uc, sid, o) {
-    var e = estimate(uc, sid, o), s = CAS.stacks[sid], b = bom(uc, sid), L = [];
+    var e = estimate(uc, sid, o), s = CAS.stacks[sid], b = bom(uc, sid, o), L = [];
     L.push("# " + uc.title, "", "**Domain:** " + d.name + "  ", "**Stack:** " + s.name + " (" + s.tag + ")  ",
       "**Autonomy:** " + CAS.autonomy[uc.aut] + "  ", "**Patterns:** " + patterns(uc).join(", "), "",
       "## Problem", uc.problem, "", "## Value", uc.value, "", "**KPIs:** " + uc.kpis.join("; "), "",
@@ -247,11 +316,26 @@
       var lane = CAS.lanes.concat(CAS.bands).filter(function (l) { return l.key === k; })[0];
       L.push("- **" + lane.name.split(":")[0] + ":** " + b.lanes[k].list.map(function (t) { return t.p.name; }).join(", "));
     });
+    if (b.fw) L.push("", "**Agent framework:** " + CAS.products[b.fw.id].name + " (" + CAS.fwTypes[b.fw.f.type] + ")");
+    var y = b.sys;
+    if (y.up.length || y.down.length) {
+      L.push("", "## Integrations", "", "| System | Direction | Integration on " + s.short + " | MCP | A2A |", "|---|---|---|---|---|");
+      var rows = {};
+      y.up.forEach(function (sl) { sl.ids.forEach(function (id) { rows[id] = rows[id] || { up: 0, dn: 0 }; rows[id].up = 1; }); });
+      y.down.forEach(function (id) { rows[id] = rows[id] || { up: 0, dn: 0 }; rows[id].dn = 1; });
+      Object.keys(rows).forEach(function (id) {
+        var g = integ(id, sid), r = rows[id];
+        L.push("| " + CAS.systems[id].name + " | " + (r.up && r.dn ? "read & write-back" : r.dn ? "write-back" : "source") + " | " + (g.native ? "Native: " : "Custom: ") + g.how +
+          " | " + ["—", "community / preview", "vendor"][g.mcp] + " | " + (g.a2a ? "yes" : "—") + " |");
+      });
+      if (y.unmatched.length) L.push("", "Other sources: " + y.unmatched.join("; "));
+    }
     L.push("", "## Run-cost lines", "", "| Item | Monthly | Note |", "|---|---:|---|");
     e.run.items.forEach(function (i) { L.push("| " + i.label + " | " + money(i.monthly) + " | " + i.note + " |"); });
     L.push("", "_Indicative list prices and planning heuristics; validate with vendor pricing calculators and a scoped estimate._");
     return L.join("\n");
   }
 
-  CAS.engine = { defaults: defaults, estimate: estimate, bom: bom, fit: fit, patterns: patterns, findUc: findUc, usage: usage, money: money, brief: brief, phases: PHASES };
+  CAS.engine = { defaults: defaults, estimate: estimate, bom: bom, fit: fit, patterns: patterns, findUc: findUc, usage: usage, money: money, brief: brief, phases: PHASES,
+                 systems: systems, integ: integ, fwFor: fwFor };
 })();

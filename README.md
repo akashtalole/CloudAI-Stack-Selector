@@ -17,14 +17,25 @@ build cost, monthly run cost and ROI.
 
 - **34 domains, 133 use cases**: the 21 industries and 11 functions from [SFCORTEXAI](https://github.com/akashtalole/SFCORTEXAI), plus
   **PLM & Engineering** and **Software Engineering & Modernisation**.
-- **221 products** across Azure, Microsoft 365, Power Platform, Dynamics 365/BC, AWS, Google Cloud, agentic IDEs (GitHub Copilot, Claude Code,
+- **235 products** across Azure, Microsoft 365, Power Platform, Dynamics 365/BC, AWS, Google Cloud, agentic IDEs (GitHub Copilot, Claude Code,
   Cursor, Kiro, Antigravity…), open protocols (MCP, A2A, Agent Skills, AG-UI) and independent AI/MCP gateways. Each product is tagged
   GenAI / classical / hybrid / non-AI, no-/low-/pro-code, and MCP support, with indicative pricing.
-- **Board** (`board.html`): an SVG reference architecture with seven lanes (sources → integrate → data & knowledge → AI services → agents → channels → users),
+- **70 enterprise systems** (`systems.html`): upstream sources and downstream write-back targets such as Salesforce, Dynamics 365, ServiceNow, SAP S/4HANA, Oracle,
+  Workday, Siemens Teamcenter / Polarion / Opcenter / Insights Hub / NX, PTC Windchill, Dassault 3DEXPERIENCE, Epic, Guidewire, Veeva, Snowflake, Databricks, Kafka,
+  MuleSoft, Jira and GitHub. For each one you get prebuilt-connector coverage on all six stacks, the vendor's MCP server and A2A status, its native AI agents, interfaces,
+  and the use cases that depend on it.
+- **36 agentic frameworks** (`frameworks.html`): cloud-native SDKs (Microsoft Agent Framework, Strands Agents, ADK, Genkit…), managed runtimes,
+  independent open source (LangGraph, CrewAI, OpenAI / Claude Agent SDKs, LlamaIndex, Pydantic AI, Haystack, DSPy, Agno, smolagents, Mastra, BeeAI, Spring AI…),
+  open-source low-code builders (Dify, Langflow, Flowise, n8n), plus A2A, memory (Letta, Mem0 / Zep) and durable execution (Temporal). Compare them on MCP, A2A, memory, durability, OpenTelemetry and where they run on each cloud.
+- **Board** (`board.html`): an SVG reference architecture with eight lanes (upstream systems → integrate → data & knowledge → AI services → agents → channels → downstream write-back → users),
   a trust-layer band (AI gateway, MCP gateway, identity, guardrails, observability, data security, agent control plane) and a build-toolchain band.
-  Switch cloud and pro/low-code, trace a use case, click any box for equivalents on other stacks. Export SVG, PNG, draw.io, JSON, a Markdown brief, or print.
-- **Estimator** (`estimate.html`): adjust volumes, rates, model tier and seat assumptions. You get a Gantt chart, a phase table, run-cost line items,
-  a six-stack comparison, the bill of materials, and a Markdown or CSV export.
+  Switch cloud and pro/low-code, or swap the agent framework on pro-code stacks. Trace a use case, and click any box for equivalents on other stacks or for a system's integration options. Export SVG, PNG, draw.io, JSON, a Markdown brief, or print.
+- **Estimator** (`estimate.html`): adjust volumes, rates, model tier, seat assumptions and agent framework. You get a Gantt chart, a phase table, run-cost line items,
+  an upstream / downstream integration table, a six-stack comparison, the bill of materials, and a Markdown or CSV export.
+- **Enterprise diagrams** (`diagrams.html`): every use case on the Azure, Microsoft low-code, AWS and AWS low-code stacks, rendered with
+  [archify-azure](https://github.com/akashtalole/archify-azure) and [archify-aws](https://github.com/akashtalole/archify-aws). Each diagram uses the official icons and shows a numbered request path,
+  the trust layer and the upstream / write-back enterprise systems. It also has a **Cost** tab priced from the public price list, a **Well-Architected review** tab and a draw.io export.
+  The board's use-case panel and the estimator link to the matching diagram and offer **Download spec**, **Copy agent prompt** and **Copy CLI**, so you can refine a diagram with the skill.
 - **Catalog** (`catalog.html`) and **Compare** (`compare.html`): filter by vendor, AI type, build style and MCP, or compare capability × stack and category × vendor
   (for example classical vs GenAI IDP).
 
@@ -35,6 +46,11 @@ Every view keeps its state in the URL, so a link reproduces the exact board or e
 Use cases list the **capabilities** they need (`site/js/data/domains.js`). Each stack maps every capability to products (`site/js/data/stacks.js`).
 That one mapping drives the board, the bill of materials, the effort model and the run-cost model (`site/js/engine.js`). The estimator page
 explains the heuristics in detail.
+
+Source names in use cases are matched against the systems catalog (`site/js/data/systems.js`). Explicit write-back targets live in `CAS.downstream`.
+Each named system adds integration effort for every phase: 0.5 / 2 / 4 person-days with a native connector on the stack, or 1.5 / 5 / 10 days for a custom API.
+That figure is ×0.8 when the vendor ships an MCP server, and ×1.3 for write-back. Choosing a framework (`site/js/data/frameworks.js`) replaces the cloud's native agent SDK
+and scales agent-lane effort by that framework's factor.
 
 > Estimates are planning heuristics for early sizing and stack comparison, not quotes. Product names, availability and prices change often
 > (late-2026 snapshot). Validate with vendor documentation and pricing calculators.
@@ -57,7 +73,30 @@ The validator checks that every capability, product and stack reference resolves
 
 - **Add a use case**: append a row to the domain in `site/js/data/domains.js` (the format is documented at the top of the file).
 - **Add a product**: append a row in `site/js/data/products.js`, then reference it from a stack mapping or a use case's `xp` industry add-ons.
+- **Add an enterprise system**: append a row in `site/js/data/systems.js`. Its `match` regex places it on boards wherever a use-case source mentions it.
+  To make it a write-back target, list it under the use case in `CAS.downstream`.
+- **Add a framework**: append a row in `site/js/data/frameworks.js` (and a product row in its `NEW` list if it is not in the catalog yet).
 - **Tune estimates**: capability effort (`e`, `lc`) and stack fit in `stacks.js`; unit prices in `CAS.pricing`; the formulas live in `engine.js`.
+
+## Enterprise diagrams (archify)
+
+The board is the fast whiteboard; archify produces the customer-ready deliverable. `site/js/archify.js` turns a use case's bill of materials, enterprise systems and
+chosen agent framework into an archify spec. `scripts/build-archify.mjs` writes the specs and, with `--render`, renders them into `site/archify/` (git-ignored):
+
+```bash
+git clone --depth 1 https://github.com/akashtalole/archify-azure ../archify-azure
+```
+
+```bash
+git clone --depth 1 https://github.com/akashtalole/archify-aws ../archify-aws
+```
+
+```bash
+node scripts/build-archify.mjs --render --azure ../archify-azure --aws ../archify-aws
+```
+
+The first render downloads the official icon packages. The Pages workflow runs the same steps on every deploy. Google Cloud stacks are not covered yet.
+Archify's cost is a list-price estimate for the drawn services only, and its review is advisory: it reads the drawing, not deployed configuration.
 
 ## Publish
 
