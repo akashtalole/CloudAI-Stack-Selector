@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Enterprise diagrams (archify) · CloudAI Stack Selector</title>
-<meta name="description" content="Enterprise-grade architecture diagrams for every use case on Azure, Microsoft low-code, AWS and AWS low-code, generated with archify-azure and archify-aws: official icons, price-list cost and Well-Architected review.">
+<meta name="description" content="Enterprise-grade architecture diagrams for every use case on Azure, Microsoft low-code, AWS, AWS low-code, Google Cloud and Google low-code, generated with archify-azure, archify-aws and archify-gcp: official icons, price-list cost and Well-Architected review.">
 <link rel="stylesheet" href="css/app.css">
 <style>
   .dg { display: grid; grid-template-columns: minmax(300px, 400px) 1fr; gap: 14px; align-items: start; }
@@ -22,9 +22,10 @@
 <div class="wrap" style="max-width:1600px">
   <h1>Enterprise diagrams</h1>
   <p class="lead">The board is the quick whiteboard for discovery. When you need a customer-ready architecture, use these diagrams, generated for every use case with
-    <a href="https://github.com/akashtalole/archify-azure" target="_blank" rel="noopener">archify-azure</a> and
-    <a href="https://github.com/akashtalole/archify-aws" target="_blank" rel="noopener">archify-aws</a>. Each one has the official icons, a numbered request path,
-    the trust layer, upstream and write-back enterprise systems, a <b>Cost</b> tab priced from the public price list, a <b>Well-Architected review</b> tab, and an editable draw.io export.</p>
+    <a href="https://github.com/akashtalole/archify-azure" target="_blank" rel="noopener">archify-azure</a>,
+    <a href="https://github.com/akashtalole/archify-aws" target="_blank" rel="noopener">archify-aws</a> and
+    <a href="https://github.com/akashtalole/archify-gcp" target="_blank" rel="noopener">archify-gcp</a>. Each one has the official icons, a numbered request path,
+    the trust layer, upstream and write-back enterprise systems, a <b>Cost</b> tab priced from the public price list (Azure and AWS), a <b>Well-Architected review</b> tab, and an editable draw.io export.</p>
   <div class="filters">
     <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
       <div class="seg" id="seg-stack" role="group" aria-label="Stack"></div>
@@ -40,15 +41,15 @@
   </div>
   <details class="panel" style="margin-top:14px"><summary><b>Generate or refine diagrams yourself</b></summary>
     <ol style="font-size:13.5px">
-      <li>On the board or in the estimator, choose a use case on an Azure or AWS stack. Under <b>Enterprise diagram</b>, click <b>Download spec</b>. Choosing an agent framework first puts that framework into the spec.</li>
+      <li>On the board or in the estimator, choose a use case on an Azure, AWS or Google Cloud stack. Under <b>Enterprise diagram</b>, click <b>Download spec</b>. Choosing an agent framework first puts that framework into the spec.</li>
       <li>Render it: <code>git clone https://github.com/akashtalole/archify-azure &amp;&amp; cd archify-azure &amp;&amp; node bin/archify-azure.mjs finalize ../&lt;use-case&gt;.azure.spec.json</code>
-        (use <code>archify-aws</code> for AWS). This gives you HTML with Diagram, Cost and Well-Architected tabs, plus SVG, PNG and draw.io files.</li>
-      <li>Or install the skill in your coding agent (<code>npx skills add akashtalole/archify-azure</code> / <code>archify-aws</code>) and paste <b>Copy agent prompt</b>.
+        (use <code>archify-aws</code> for AWS and <code>archify-gcp</code> for Google Cloud). This gives you HTML with Diagram, Cost and Well-Architected tabs, plus SVG, PNG and draw.io files.</li>
+      <li>Or install the skill in your coding agent (<code>npx skills add akashtalole/archify-azure</code> / <code>archify-aws</code> / <code>archify-gcp</code>) and paste <b>Copy agent prompt</b>.
         The agent refines the layout, adds realistic usage per service for a sharper cost estimate, and draws a sequence diagram of one request.</li>
-      <li>Rebuild every diagram: <code>node scripts/build-archify.mjs --render --azure ../archify-azure --aws ../archify-aws</code>. GitHub Pages runs this on every deploy.</li>
+      <li>Rebuild every diagram: <code>node scripts/build-archify.mjs --render --azure ../archify-azure --aws ../archify-aws --gcp ../archify-gcp</code>. GitHub Pages runs this on every deploy.</li>
     </ol>
     <p class="muted" style="font-size:12.5px">The cost tab is an indicative list-price estimate for the services drawn, so it can differ from the estimator, which also covers licences, seats and dev/test.
-      The review is advisory: it is inferred from the drawing, not from deployed configuration. Google Cloud stacks are not covered yet.</p>
+      The review is advisory: it is inferred from the drawing, not from deployed configuration. Google Cloud's Cost tab needs a Cloud Billing API key, so the published Google Cloud diagrams have no Cost tab; render locally with <code>GOOGLE_API_KEY=… npm run prices:fetch</code> in archify-gcp to add one.</p>
   </details>
 </div>
 <script src="js/data/products.js"></script>
@@ -63,7 +64,7 @@
 (function () {
   var CAS = window.CAS, E = CAS.engine, A = CAS.archify, ui = CAS.ui, esc = ui.esc, $ = ui.$;
   ui.header("diagrams.html");
-  var STACKS = ["azure", "mslc", "aws", "awslc"], q = ui.params();
+  var STACKS = ["azure", "mslc", "aws", "awslc", "gcp", "gcplc"], q = ui.params();
   var st = { stack: STACKS.indexOf(q.get("stack")) >= 0 ? q.get("stack") : "azure", domain: q.get("domain") || "", uc: q.get("uc") || "", q: q.get("q") || "" }, M = null;
   $("#seg-stack").innerHTML = STACKS.map(function (s) { return '<button data-v="' + s + '">' + esc(CAS.stacks[s].name) + "</button>"; }).join("");
   $("#sel-domain").innerHTML += CAS.domains.map(function (d) { return '<option value="' + d.slug + '">' + esc(d.name) + "</option>"; }).join("");
@@ -83,7 +84,7 @@
     $("#list").innerHTML = list.map(function (x) {
       var e = A.entry(M, st.stack, x.u.id);
       return '<div class="dcard' + (x.u.id === st.uc ? " on" : "") + '" data-uc="' + x.u.id + '" tabindex="0" role="button"><b>' + esc(x.u.title) + "</b><small>" + esc(x.d.name) +
-        (e ? " · " + (e.cost ? E.money(e.cost.usd) + "/mo list price" : "") + (e.review ? " · WA: " + esc(A.findingsText(e.review)) : "") : "") + "</small></div>";
+        (e ? (e.cost ? " · " + E.money(e.cost.usd) + "/mo list price" : "") + (e.review ? " · WA: " + esc(A.findingsText(e.review)) : "") : "") + "</small></div>";
     }).join("") || '<p class="muted">No match.</p>';
     var sel = list.filter(function (x) { return x.u.id === st.uc; })[0];
     if (sel) {
