@@ -24,15 +24,17 @@ jobs:
         with:
           node-version: "20"
       - run: node scripts/validate.mjs
-      # Enterprise diagrams: render every use case on the Azure / AWS stacks with archify-azure and archify-aws
+      # Enterprise diagrams: render every use case on the Azure / AWS / Google Cloud stacks with archify-azure, archify-aws and archify-gcp
       - name: Fetch archify skills and official icons
         run: |
           git clone --depth 1 https://github.com/akashtalole/archify-azure ../archify-azure
           git clone --depth 1 https://github.com/akashtalole/archify-aws ../archify-aws
+          git clone --depth 1 https://github.com/akashtalole/archify-gcp ../archify-gcp
           node ../archify-azure/bin/archify-azure.mjs fetch-icons
           node ../archify-aws/bin/archify-aws.mjs fetch-icons
+          node ../archify-gcp/bin/archify-gcp.mjs fetch-icons
       - name: Render enterprise diagrams
-        run: node scripts/build-archify.mjs --render --azure ../archify-azure --aws ../archify-aws
+        run: node scripts/build-archify.mjs --render --azure ../archify-azure --aws ../archify-aws --gcp ../archify-gcp
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name != 'pull_request'
         with:

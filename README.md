@@ -32,9 +32,9 @@ build cost, monthly run cost and ROI.
   Switch cloud and pro/low-code, or swap the agent framework on pro-code stacks. Trace a use case, and click any box for equivalents on other stacks or for a system's integration options. Export SVG, PNG, draw.io, JSON, a Markdown brief, or print.
 - **Estimator** (`estimate.html`): adjust volumes, rates, model tier, seat assumptions and agent framework. You get a Gantt chart, a phase table, run-cost line items,
   an upstream / downstream integration table, a six-stack comparison, the bill of materials, and a Markdown or CSV export.
-- **Enterprise diagrams** (`diagrams.html`): every use case on the Azure, Microsoft low-code, AWS and AWS low-code stacks, rendered with
-  [archify-azure](https://github.com/akashtalole/archify-azure) and [archify-aws](https://github.com/akashtalole/archify-aws). Each diagram uses the official icons and shows a numbered request path,
-  the trust layer and the upstream / write-back enterprise systems. It also has a **Cost** tab priced from the public price list, a **Well-Architected review** tab and a draw.io export.
+- **Enterprise diagrams** (`diagrams.html`): every use case on all six stacks (Azure, Microsoft low-code, AWS, AWS low-code, Google Cloud, Google low-code), rendered with
+  [archify-azure](https://github.com/akashtalole/archify-azure), [archify-aws](https://github.com/akashtalole/archify-aws) and [archify-gcp](https://github.com/akashtalole/archify-gcp). Each diagram uses the official icons and shows a numbered request path,
+  the trust layer and the upstream / write-back enterprise systems. Azure and AWS diagrams also have a **Cost** tab priced from the public price list; all have a **Well-Architected review** tab and a draw.io export.
   The board's use-case panel and the estimator link to the matching diagram and offer **Download spec**, **Copy agent prompt** and **Copy CLI**, so you can refine a diagram with the skill.
 - **Catalog** (`catalog.html`) and **Compare** (`compare.html`): filter by vendor, AI type, build style and MCP, or compare capability × stack and category × vendor
   (for example classical vs GenAI IDP).
@@ -92,10 +92,14 @@ git clone --depth 1 https://github.com/akashtalole/archify-aws ../archify-aws
 ```
 
 ```bash
-node scripts/build-archify.mjs --render --azure ../archify-azure --aws ../archify-aws
+git clone --depth 1 https://github.com/akashtalole/archify-gcp ../archify-gcp
 ```
 
-The first render downloads the official icon packages. The Pages workflow runs the same steps on every deploy. Google Cloud stacks are not covered yet.
+```bash
+node scripts/build-archify.mjs --render --azure ../archify-azure --aws ../archify-aws --gcp ../archify-gcp
+```
+
+The first render downloads the official icon packages. The Pages workflow runs the same steps on every deploy. archify-gcp's Cost tab needs a Cloud Billing API key (`GOOGLE_API_KEY=… npm run prices:fetch` in its checkout), so the published Google Cloud diagrams have a Diagram and a Well-Architected tab only.
 Archify's cost is a list-price estimate for the drawn services only, and its review is advisory: it reads the drawing, not deployed configuration.
 
 ## Publish

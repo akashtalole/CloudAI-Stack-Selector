@@ -392,7 +392,7 @@
     else if (kind === "drawio") ui.download(fileBase() + ".drawio", drawio(), "application/xml");
     else if (kind === "archify") {
       if (!state.uc) { ui.toast("Select a use case first"); return; }
-      if (!CAS.archify.supported(sid())) { ui.toast("Enterprise diagrams: switch to Azure or AWS"); return; }
+      if (!CAS.archify.supported(sid())) { ui.toast("Enterprise diagrams: not available for this stack"); return; }
       ui.download(state.uc + "." + sid() + ".spec.json", CAS.archify.json(domain(), ucById(state.uc), sid(), opts()), "application/json");
     }
     else if (kind === "md") {

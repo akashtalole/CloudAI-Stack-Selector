@@ -1,6 +1,6 @@
 // Validates the explorer data: every product, capability and stack reference must resolve.
 // Usage: node scripts/validate.mjs
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import vm from "node:vm";
 
 const root = new URL("../site/js/", import.meta.url);
@@ -8,6 +8,11 @@ const ctx = { window: {} };
 vm.createContext(ctx);
 for (const f of ["data/products.js", "data/stacks.js", "data/systems.js", "data/frameworks.js", "data/domains.js", "engine.js", "archify.js"]) {
   vm.runInContext(readFileSync(new URL(f, root), "utf8"), ctx, { filename: f });
+}
+// every page script must at least parse (the UI scripts are not executed here)
+for (const f of readdirSync(root).filter((n) => n.endsWith(".js"))) {
+  try { new vm.Script(readFileSync(new URL(f, root), "utf8"), { filename: f }); }
+  catch (e) { console.error(`syntax error in site/js/${f}: ${e.message}`); process.exit(1); }
 }
 const CAS = ctx.window.CAS;
 const errors = [];

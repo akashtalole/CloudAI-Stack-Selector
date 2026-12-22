@@ -1,5 +1,6 @@
-/* Archify integration: turns a use case on an Azure or AWS stack into a typed JSON spec for
- * archify-azure (https://github.com/akashtalole/archify-azure) or archify-aws (https://github.com/akashtalole/archify-aws).
+/* Archify integration: turns a use case on an Azure, AWS or Google Cloud stack into a typed JSON spec for
+ * archify-azure (https://github.com/akashtalole/archify-azure), archify-aws (https://github.com/akashtalole/archify-aws)
+ * or archify-gcp (https://github.com/akashtalole/archify-gcp).
  * Those skills render enterprise-grade diagrams with the official icons, plus a Cost tab (retail price lists),
  * a Well-Architected review tab and a draw.io export. The board stays the fast whiteboard; archify is the deliverable.
  * The same function runs in the browser (download spec / agent prompt) and in scripts/build-archify.mjs (pre-rendering). */
@@ -8,9 +9,10 @@
 
   var TOOL = {
     azure: { name: "archify-azure", repo: "https://github.com/akashtalole/archify-azure", cloudKind: "azure-cloud", extKind: "on-premises" },
-    aws: { name: "archify-aws", repo: "https://github.com/akashtalole/archify-aws", cloudKind: "aws-cloud", extKind: "corporate-dc" }
+    aws: { name: "archify-aws", repo: "https://github.com/akashtalole/archify-aws", cloudKind: "aws-cloud", extKind: "corporate-dc" },
+    gcp: { name: "archify-gcp", repo: "https://github.com/akashtalole/archify-gcp", cloudKind: "gcp-cloud", extKind: "on-premises" }
   };
-  var SUPPORTED = { azure: "azure", mslc: "azure", aws: "aws", awslc: "aws" };
+  var SUPPORTED = { azure: "azure", mslc: "azure", aws: "aws", awslc: "aws", gcp: "gcp", gcplc: "gcp" };
 
   /* Product id -> archify icon id. A missing entry falls back to a general icon; "" means "not a box" (SDKs and protocols
    * are shown as a sub-label on the runtime instead). Every id here is checked by `validate` in the build script. */
@@ -44,12 +46,28 @@
       strands: "", a2a: "", "agent-squad": "", maf: "", adk: "", genkit: "", langgraph: "", crewai: "", "openai-agents-sdk": "", "claude-agent-sdk": "", llamaindex: "",
       "pydantic-ai": "", haystack: "", dspy: "", agno: "", smolagents: "", mastra: "", "vercel-ai-sdk": "", beeai: "", autogen: "", "spring-ai": "", "semantic-kernel": "",
       litellm: "", "sor-generic": ""
+    },
+    gcp: {
+      "agent-engine": "category-agents", "gemini-enterprise": "category-agents", alloydb: "alloydb", apigee: "apigee-api-platform",
+      "app-integration": "connectors", appsheet: "category-web-mobile", bigquery: "bigquery", "bq-ca": "data-qna", ces: "contact-center-ai",
+      "cloud-api-registry": "cloud-apis", "cloud-run": "cloud-run", dataflow: "dataflow", datastream: "datastream", docai: "document-ai",
+      "docai-gen": "document-ai", firebase: "category-web-mobile", firestore: "firestore", "gcp-devops": "cloud-build",
+      "gcp-iam": "identity-and-access-management", "gcp-mcp": "category-integration-services", "gcp-obs": "cloud-ops", gcs: "cloud-storage",
+      "gemini-cu": "vertexai", "gemini-models": "vertexai", "google-workspace": "category-collaboration", looker: "looker",
+      "model-armor": "cloud-armor", "nl-api": "cloud-natural-language-api", pubsub: "pubsub", scc: "security-command-center",
+      sdp: "data-loss-prevention-api", stt: "speech-to-text", translation: "cloud-translation-api", "vector-search": "vertexai",
+      "vertex-ml": "ai-platform-unified", "vertex-search": "vertexai", "vision-ai": "cloud-vision-api", workflows: "workflows",
+      "gemini-cloud-assist": "", "gemini-code-assist": "", "gemini-cli": "", jules: "", antigravity: "",
+      adk: "", a2a: "", genkit: "", maf: "", strands: "", "agent-squad": "", langgraph: "", crewai: "", "openai-agents-sdk": "", "claude-agent-sdk": "",
+      llamaindex: "", "pydantic-ai": "", haystack: "", dspy: "", agno: "", smolagents: "", mastra: "", "vercel-ai-sdk": "", beeai: "", autogen: "",
+      "spring-ai": "", "semantic-kernel": "", litellm: "", "sor-generic": ""
     }
   };
   var FALLBACK = { azure: { app: "gen:browser", ext: "gen:server-farm", people: "users", chat: "gen:browser" },
-                   aws: { app: "generic-application", ext: "office-building", people: "users", chat: "chat" } };
+                   aws: { app: "generic-application", ext: "office-building", people: "users", chat: "chat" },
+                   gcp: { app: "gen:browser", ext: "gen:server-farm", people: "gen:users", chat: "gen:mobile" } };
   /* Enterprise systems that have a first-party icon in the catalog. */
-  var SYS_ICON = { azure: { d365: "dynamics-365", bc: "dynamics-365-business-central", exchange: "exchange-access" }, aws: {} };
+  var SYS_ICON = { azure: { d365: "dynamics-365", bc: "dynamics-365-business-central", exchange: "exchange-access" }, aws: {}, gcp: { "google-workspace": "category-collaboration" } };
   var LIMIT = { ch: 2, ag: 3, ai: 4, dat: 3, int: 2 };
 
   function supported(sid) { return !!SUPPORTED[sid]; }
@@ -92,10 +110,10 @@
         safe = first("gov.safe"), obs = first("gov.obs"), dsec = (st.map["gov.data"] || []).filter(function (pid) { return I[pid]; });
     var chN = lane("ch").slice(0, LIMIT.ch).map(function (pid) { return node(pid, capOf(pid, "ch")); });
     var front = [node(idp, "sign-in, agent identity"), node(gw, "AI gateway: auth, token limits")];
-    var SKIP = { "az-mcp": 1, "aws-mcp": 1, "api-center": 1, "agentcore-gateway": 1 }; // tool catalogs: the MCP gateway box stands for them
+    var SKIP = { "az-mcp": 1, "aws-mcp": 1, "api-center": 1, "agentcore-gateway": 1, "gcp-mcp": 1, "cloud-api-registry": 1 }; // tool catalogs: the MCP gateway box stands for them
     var agN = lane("ag").filter(function (pid) { return !SKIP[pid]; }).slice(0, LIMIT.ag + 2).map(function (pid) { return node(pid, capOf(pid, "ag")); }).filter(Boolean).slice(0, LIMIT.ag);
     if (agN.length && sdk.length) agN[0].sublabel = sdk.slice(0, 2).join(" + ");
-    var aiN = [node(safe, cloud === "aws" ? "Guardrails: prompt & output screening" : "Guardrails: prompt shields, filters")]
+    var aiN = [node(safe, cloud === "aws" ? "Guardrails: prompt & output screening" : cloud === "gcp" ? "prompt & response screening" : "Guardrails: prompt shields, filters")]
       .concat(lane("ai").slice(0, LIMIT.ai).map(function (pid) { return node(pid, capOf(pid, "ai")); }));
     var datN = lane("dat").slice(0, LIMIT.dat).map(function (pid) { return node(pid, capOf(pid, "dat")); });
     var intN = (mcpgw && mcpgw !== gw ? [node(mcpgw, "MCP gateway: tool registry & policy")] : [])
@@ -115,8 +133,8 @@
     var groups = [
       col("g-ch", "stack", null, chN),
       col("g-front", "stack", null, front),
-      col("g-agents", "custom", "Agents & orchestration", agN, I[(st.map["ag.rt"] || [])[0]] || (cloud === "aws" ? "bedrock-agentcore" : "foundry-agent-service")),
-      col("g-ai", "custom", "AI models & services", aiN, cloud === "aws" ? "bedrock" : "ai-foundry"),
+      col("g-agents", "custom", "Agents & orchestration", agN, I[(st.map["ag.rt"] || [])[0]] || ({ aws: "bedrock-agentcore", gcp: "category-agents" }[cloud] || "foundry-agent-service")),
+      col("g-ai", "custom", "AI models & services", aiN, { aws: "bedrock", gcp: "vertexai" }[cloud] || "ai-foundry"),
       col("g-dat", "generic", "Data & knowledge", datN),
       col("g-int", "generic", "Integration & tools", intN),
       col("g-ops", "stack", null, opsN)
@@ -143,7 +161,7 @@
     if (id(idp) && gwId) edge(id(idp), gwId, "validates", true);
     var orch = ag0 ? ag0.id : gwId;
     if (id(safe)) edge(orch, id(safe), "screen", false, true);
-    var know = dat.filter(function (n) { return /search|knowledge|vector|opensearch|s3-vectors|bedrock-kb/.test(n.id); })[0] || dat[0];
+    var know = dat.filter(function (n) { return /search|knowledge|vector|opensearch|s3-vectors|bedrock-kb|alloydb/.test(n.id); })[0] || dat[0];
     if (know) edge(orch, know.id, "retrieve", false, true);
     var model = ai.filter(function (n) { return n.id !== id(safe); })[0];
     if (model) edge(orch, model.id, "grounded prompt", false, true);
@@ -207,7 +225,8 @@
   function findingsText(rv) {
     if (!rv || !rv.findings) return "";
     var f = rv.findings, parts = ["Critical", "High", "Medium", "Low"].filter(function (k) { return f[k]; }).map(function (k) { return f[k] + " " + k.toLowerCase(); });
-    return parts.length ? parts.join(", ") : "no findings";
+    var c = rv.consider ? rv.consider + " to consider" : "";
+    return parts.length ? parts.join(", ") + (c ? ", " + c : "") : c ? "no risk findings, " + c : "no findings";
   }
 
   CAS.archify = { manifest: manifest, entry: entry, findingsText: findingsText, supported: supported, tool: tool, spec: spec, json: json, prompt: prompt, commands: commands, fileBase: fileBase, tools: TOOL, icons: ICON };
